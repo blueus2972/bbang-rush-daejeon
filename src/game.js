@@ -345,6 +345,7 @@ var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d
       this.bulb = new R1(new A0().set("#fff", { r: 0.4, e: 1, pt: 1 }).ball(0, 0, 0, 0.17, 0.17, 0.1, 12).build(), 120, e, { cast: !1 });
     }
     zone(e) {
+      this.near = [];
       if (e.lanes) {
         this.lanes = e.lanes;
         return;
@@ -973,15 +974,13 @@ var n1 = { x: 0, y: 0, boost: !1, jump: !1, act: !1, back: !1, touch: !1, any: 0
   modalStack = [];
 
 function isTypingTarget(el) {
-  return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  return el && (el.matches("input, textarea, select") || el.isContentEditable);
 }
 
 addEventListener("keydown", n => {
-  if (isTypingTarget(document.activeElement)) return;
-
   // Escape always closes topmost modal first, then Tycoon upgrade panel, then triggers Je Escape / Pause
   if (n.code === "Escape" || n.key === "Escape") {
-    if (n.repeat) return;
+    if (n.repeat || n.isComposing) return;
     if (modalStack.length > 0) {
       n.preventDefault();
       closeTopModal();
@@ -1000,16 +999,19 @@ addEventListener("keydown", n => {
     return;
   }
 
-  // Block gameplay key inputs while a modal is open
-  if (modalStack.length > 0) return;
+  if (modalStack.length > 0) {
+    if (n.key === "Tab") keepFocusInModal(n);
+    return;
+  }
 
+  if (isTypingTarget(document.activeElement) || d5 || (O2 !== "run" && O2 !== "in")) return;
   if (u9[n.code]) {
     q3[u9[n.code]] = 1;
     n.preventDefault();
   }
   if (n.repeat) return;
 
-  if (n.code === "Space" && (O2 === "run" || O2 === "in")) {
+  if (n.code === "Space" && !n.target.closest?.("button, a[href]")) {
     n1.jump = !0;
     n.preventDefault();
   }
@@ -1030,12 +1032,18 @@ addEventListener("keyup", n => {
   u9[n.code] && (q3[u9[n.code]] = 0);
 });
 
-addEventListener("blur", () => {
+function clearInput() {
   for (let n in q3) q3[n] = 0;
   o2.id = null;
   o2.x = o2.y = 0;
   d9 = 0;
-});
+  if (Ht) Ht.style.opacity = 0;
+  if (h9) h9.style.transform = "";
+  ni?.querySelectorAll(".on").forEach(button => button.classList.remove("on"));
+  Jn();
+}
+
+addEventListener("blur", clearInput);
 
 var o2 = { id: null, x: 0, y: 0, ox: 0, oy: 0 },
   d9 = 0,
@@ -1343,19 +1351,46 @@ var d4 = n => {
 };
 d4();
 
-// Unified Modal Manager (fixes modal stacking, Escape key, backdrop click, cleanup!)
+function syncModalLayers() {
+  const top = modalStack.at(-1);
+  for (const layer of [T1, $3, si]) layer.inert = Boolean(top);
+  for (const modal of modalStack) modal.overlay.inert = modal !== top;
+}
+
+function keepFocusInModal(event) {
+  const panel = modalStack.at(-1).panel;
+  const controls = [...panel.querySelectorAll("button, input, select, textarea, a[href], [tabindex]")].filter(el =>
+    !el.disabled && el.tabIndex >= 0 && el.getClientRects().length
+  );
+  const index = controls.indexOf(document.activeElement);
+  if (index === -1 || (event.shiftKey ? index === 0 : index === controls.length - 1)) {
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+  }
+}
+
+let modalSequence = 0;
+
 function openModal(title, opts = {}) {
   const { cls = "", onClose = null, backdropClose = true } = opts;
+  const previousFocus = document.activeElement;
   const overlay = r0("div", "modal", "", G2);
   const panel = r0("div", "panel " + cls, "", overlay);
-  const hd = r0("div", "panel-hd", `<h2>${title}</h2>`, panel);
+  const headingId = `dialog-title-${++modalSequence}`;
+  const hd = r0("div", "panel-hd", `<h2 id="${headingId}">${title}</h2>`, panel);
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
+  panel.setAttribute("aria-labelledby", headingId);
   const close = () => {
-    const idx = modalStack.findIndex(m => m.overlay === overlay);
-    if (idx >= 0) modalStack.splice(idx, 1);
+    if (modalStack.at(-1)?.overlay !== overlay) return;
+    modalStack.pop();
     overlay.remove();
-    if (onClose) onClose();
+    syncModalLayers();
+    onClose?.();
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   };
-  d1("panel-x", "×", hd, close).setAttribute("aria-label", "닫기");
+  const closeButton = d1("panel-x", "×", hd, close);
+  closeButton.setAttribute("aria-label", "닫기");
   if (backdropClose) {
     overlay.addEventListener("click", e => {
       if (e.target === overlay) {
@@ -1365,6 +1400,9 @@ function openModal(title, opts = {}) {
     });
   }
   modalStack.push({ overlay, panel, close });
+  clearInput();
+  syncModalLayers();
+  closeButton.focus({ preventScroll: true });
   return [panel, close];
 }
 
@@ -1378,7 +1416,7 @@ function closeAllModals() {
     const top = modalStack.pop();
     top.overlay.remove();
   }
-  document.querySelectorAll(".modal").forEach(el => el.remove());
+  syncModalLayers();
   d5 = !1;
 }
 
@@ -1435,6 +1473,7 @@ function H2(n, e = "", t = 1100) {
 
 var wa = () => {
     closeAllModals();
+    clearInput();
     T1.innerHTML = "";
     $3.innerHTML = "";
     $3.className = "scr";
@@ -2207,7 +2246,7 @@ var w9 = class {
     let t = r0(
       "div",
       "tr",
-      `<div class="tr-card"><div class="clk"><small>${this.L.fic ? "기차" : "KTX"} 출발까지</small><b></b></div><div class="goal"><em>${this.leg === 4 ? "돌아가기" : "도착지"}</em><span>${this.L.goal}</span><b></b></div><div class="cn"><span>빵 쿠폰</span><b>0</b></div></div>`,
+      `<div class="tr-card"><div class="clk"><small>${this.o.practice ? "조작 연습 · 경과 시간" : (this.L.fic ? "기차" : "KTX") + " 출발까지"}</small><b></b></div><div class="goal"><em>${this.leg === 4 ? "돌아가기" : "도착지"}</em><span>${this.L.goal}</span><b></b></div><div class="cn"><span>빵 쿠폰</span><b>0</b></div></div>`,
       T1
     );
     this.uT = t.querySelector(".clk b");
@@ -2280,7 +2319,7 @@ var w9 = class {
       }
       this.cd <= 0 && (this.cd = 0);
     } else {
-      this.done || (this.tm -= e);
+      if (!this.done && !this.o.practice) this.tm -= e;
     }
 
     // Combo decay
@@ -2411,7 +2450,7 @@ var w9 = class {
             this.shake = 0.2;
             N0("bell");
             F1("타슈를 탔습니다. 빨라지는 대신 크게 돕니다", "good", 2200);
-            unlockAch("tashu_rider");
+            if (!this.o.practice) unlockAch("tashu_rider");
           }
         }
       }
@@ -2579,10 +2618,10 @@ var w9 = class {
       this.pn = T;
       this.pt = 0;
       this.wb = 0;
-      this.tm = Math.max(1, this.tm - 2);
+      if (!this.o.practice) this.tm = Math.max(0, this.tm - 2);
       this.bkE.remove();
       this.bkE = null;
-      F1("길로 돌아왔어요. 2초 줄었습니다", "", 1300);
+      F1(this.o.practice ? "길로 돌아왔어요" : "길로 돌아왔어요. 2초 줄었습니다", "", 1300);
       N0("spring");
     }
 
@@ -2690,7 +2729,7 @@ var w9 = class {
   finish() {
     this.done = 0.001;
     N0("win");
-    if (this.L.race && this.rank === 1) unlockAch("first_place");
+    if (!this.o.practice && this.L.race && this.rank === 1) unlockAch("first_place");
     H2(this.L.race ? `${this.rank}등 도착!` : this.L.win, "go", 1400);
     he.visible = !1;
   }
@@ -2756,8 +2795,8 @@ var w9 = class {
 
     if (this.hk < 0.09) return;
     this.hk = 0;
-    this.uT.textContent = Ke(this.tm);
-    this.uK.classList.toggle("hot", this.tm < 60);
+    this.uT.textContent = Ke(this.o.practice ? this.t : this.tm);
+    this.uK.classList.toggle("hot", !this.o.practice && this.tm < 60);
     this.uD.textContent = Math.round(this.rem) + "m";
     if (this.L.race) {
       this.uR.firstChild.textContent = this.rank;
@@ -4365,18 +4404,7 @@ var z9 = [
     ga();
     d5 = !1;
   },
-  A6 = (n = 0) => { l9(n); x6(p0.tod); k9 = !0; },
-  T6 = 0,
-  Ya = async n => {
-    let e = ++T6;
-    if (!p9(n)) {
-      let t = r0("div", "zl", "지도를 펴는 중...", G2);
-      await new Promise(s => setTimeout(s, 60));
-      await y6(n);
-      t.remove();
-    }
-    e === T6 && (A6(n), (T6 = 0), (m5 = 0));
-  };
+  A6 = (n = 0) => { l9(n); x6(p0.tod); k9 = !0; };
 
 var DOCK_ICONS = {
   rank: '<svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
@@ -4391,88 +4419,130 @@ var refreshMenuRight = null;
 function st() {
   nt();
   O2 = "menu";
-  A6(p9(O4[H1].z) ? O4[H1].z : 0);
-  R2 !== O4[H1].z && Ya(O4[H1].z);
   F4("menu");
   m5 = 0;
   ii(null);
-  $3.className = "scr menu";
+  $3.className = "scr station";
+  $3.scrollTop = 0;
 
-  let n = r0(
-      "div",
-      "mL",
-      '<div class="brand-tag"><em></em>대전 빵지순례 3D · UPGRADED</div><h1>빵러쉬</h1><p class="sub">기차가 떠나기 전에 <b>성심당</b> 빵을 사서 돌아오세요</p>',
-      $3
-    ),
-    e = r0("div", "line", "", n);
+  const frame = r0("main", "station-frame", "", $3);
+  const header = r0("header", "station-header", "", frame);
+  r0("div", "station-brand", '<img src="./assets/favicon.svg" width="38" height="38" alt=""><span>빵러쉬 대전</span>', header);
+  const nav = r0("nav", "station-nav", "", header);
+  nav.setAttribute("aria-label", "게임 메뉴");
+  let shopButton;
+  for (const [icon, label, action] of [
+    ["rank", "순위표", () => Qa(H1 === 6 ? 1 : 0)],
+    ["dex", "빵 도감", openBreadDex],
+    ["ach", "스탬프", openStampBook],
+    ["shop", "장비", Ym],
+    ["set", "설정", openSettings]
+  ]) {
+    const button = d1("station-tool", `${DOCK_ICONS[icon]}<span>${label}</span>`, nav, action);
+    if (icon === "shop") shopButton = button;
+  }
+  const wallet = r0("div", "station-wallet", "<span>내 지갑</span><b></b>", header);
 
-  O4.forEach((i, r) => {
-    const gr = p0.grades[r];
-    let o = d1(
-      "stop" + (r === H1 ? " on" : "") + (i.x ? " ex" : ""),
-      `<i>${i.x ? "+" : r + 1}</i><span><b>${i.n}</b><em>${i.k}</em>${gr ? `<u class="st-gr g${gr}">${gr}</u>` : "<u></u>"}<small>${i.s}</small></span>`,
-      e,
-      () => {
-        H1 = r;
-        R2 !== O4[r].z || T6 ? Ya(O4[r].z) : ((k9 = !0), (m5 = 0));
-        e.querySelectorAll(".stop").forEach((a, f) => a.classList.toggle("on", f === r));
-        s();
-      }
-    );
-    o.dataset.i = r;
+  const hero = r0("section", "station-hero", "", frame);
+  const welcome = r0("div", "station-welcome", '<p class="station-kicker">대전역에서 출발하는 3D 빵지순례</p><h1>빵러쉬 <span>대전</span></h1><p class="station-intro">대전 골목을 달려 성심당 빵을 모으고,<br>열차가 떠나기 전에 역으로 돌아오세요.</p>', hero);
+  const actions = r0("div", "station-actions", "", welcome);
+  const start = d1("station-start", '<span></span><span aria-hidden="true">→</span>', actions, () => E6(H1));
+  d1("station-practice", "조작 연습", actions, openPractice);
+  const cover = r0("img", "station-cover", void 0, hero);
+  Object.assign(cover, {
+    src: "./assets/daejeon-bakery.webp",
+    alt: "빵 봉투를 든 러너가 대전의 빵집 앞에서 열차를 향해 달리는 모습",
+    width: 1200,
+    height: 800
   });
 
-  let t = r0("div", "mR", "", $3),
-    s = () => {
-      t.innerHTML = "";
-      r0("div", "purse", `<small>내 지갑</small><b>${K1(p0.won)}</b>`, t);
-      if (H1 !== 5) {
-        let r = O4[H1].x, o = (r ? Ja : z9)[p0.diff], a = r ? p0.bestx : p0.best;
-        r0(
-          "div",
-          "slip by",
-          `<h3>심부름 목록<span class="badge-mini">${o.n}</span></h3><p class="nt">${r ? "두 곳 모두 실제로는 없는 상상 매장입니다" : "지점마다 파는 한정 빵이 다릅니다"}</p>${j8(r ? "sdj" : "hq")
-            .map((p, c) => {
-              let l = l4.filter(h => o.l[h] && (K8[h] === p || (r && !c && h === "soboro")));
-              return l.length ? `<div class="br1${r ? " w" : ""}"><em>${h3[p].s}</em><span>${l.map(h => `<q><u style="background:${S1[h].c}"></u>${S1[h].n} <b>${o.l[h]}</b></q>`).join("")}</span></div>` : "";
-            })
-            .join("")}<p>${r ? "기차" : "KTX"} 출발까지 <em>${Ke(o.t * (1 - (ja[H1] || 0)))}</em>${a ? ` · 최고 ${K1(a)}` : ""}</p>`,
-          t
-        );
-        let f = (p, c, l, h) => {
-          let u = r0("div", "seg", `<label>${p}</label>`, t), d = r0("div", "g", "", u);
-          c.forEach(([x, g]) => d1(x === l ? "on" : "", g, d, () => { h(x); m2(); s(); }));
-        };
-        f("열차", z9.map((p, c) => [c, p.n]), p0.diff, p => (p0.diff = p));
-        f("시간대", Object.keys(f9).map(p => [p, f9[p].n]), p0.tod, p => { p0.tod = p; x6(p); });
-      } else {
-        let r = p0.ty;
-        r0(
-          "div",
-          "slip",
-          `<h3>내 빵집 · 대전역점<span class="badge-mini">TYCOON</span></h3><ul><li>누적 매출<b>${K1(r?.tot || 0)}</b></li><li>연 시설<b>${r ? r.un.length - 1 : 0}/12</b></li></ul><p>${r ? "하던 곳부터 이어집니다" : "지갑에 있는 돈으로 시작합니다"}</p>`,
-          t
-        );
-      }
+  const grid = r0("div", "station-grid", "", frame);
+  const route = r0("section", "station-card station-route", '<h2>빵지순례 노선</h2>', grid);
+  const track = r0("ol", "station-track", "", route);
+  const sideTrips = r0("div", "station-side-trips", "", route);
+  const info = r0("p", "station-route-info", "", route);
+  info.setAttribute("aria-live", "polite");
+  const stops = O4.map((stage, index) => {
+    const main = index < 5;
+    const grade = p0.grades[index];
+    const icon = main ? index + 1 : index === 5 ? DOCK_ICONS.shop : DOCK_ICONS.rank;
+    return d1(main ? "station-stop" : "station-side-trip",
+      `<span class="station-marker" aria-hidden="true">${icon}</span><span class="station-stop-text"><b>${stage.n}</b><small>${stage.k}</small></span>${"SABC".split("").includes(grade) ? `<span class="station-grade" aria-label="최고 ${grade} 등급">${grade}</span>` : ""}`,
+      main ? r0("li", "", "", track) : sideTrips,
+      () => { H1 = index; syncSelection(); }
+    );
+  });
 
-      // Upgraded Icon Action Dock
-      const canBuyGear = $m.some(([k, , , cost, max]) => (p0.up[k] || 0) < max && p0.won >= cost * ((p0.up[k] || 0) + 1));
-      let dock = r0("div", "dock", "", t);
-      d1("dock-btn", `${DOCK_ICONS.rank}<span>순위표</span>`, dock, () => Qa(H1 === 6 ? 1 : 0));
-      d1("dock-btn", `${DOCK_ICONS.dex}<span>빵 도감</span>`, dock, openBreadDex);
-      d1("dock-btn", `${DOCK_ICONS.ach}<span>스탬프</span>`, dock, openStampBook);
-      d1("dock-btn", `${DOCK_ICONS.shop}<span>장비</span>${canBuyGear ? '<i class="dot"></i>' : ""}`, dock, Ym);
-      d1("dock-btn", `${DOCK_ICONS.set}<span>설정</span>`, dock, openSettings);
+  const ticket = r0("section", "station-card station-ticket", '<div class="station-ticket-head"><h2>출발 준비</h2><span></span></div>', grid);
+  const ticketContent = r0("div", "", "", ticket);
+  const choices = r0("div", "station-options", "", ticket);
+  const optionGroup = (label, options, getValue, setValue) => {
+    const group = r0("div", "station-option", `<span>${label}</span>`, choices);
+    const buttons = r0("div", "station-segment", "", group);
+    buttons.setAttribute("role", "group");
+    buttons.setAttribute("aria-label", label);
+    const controls = options.map(([value, name]) => d1("", name, buttons, () => {
+      setValue(value);
+      m2();
+      syncSelection();
+    }));
+    return () => controls.forEach((button, index) => button.setAttribute("aria-pressed", getValue() === options[index][0]));
+  };
+  const syncDifficulty = optionGroup("난이도", z9.map((config, index) => [index, config.n]), () => p0.diff, value => { p0.diff = value; });
+  const syncTime = optionGroup("시간대", Object.entries(f9).map(([key, config]) => [key, config.n]), () => p0.tod, value => { p0.tod = value; });
+  const list = r0("details", "station-checklist", '<summary>빵 심부름 목록</summary>', ticket);
+  const breads = r0("div", "", "", list);
+  const ticketStart = d1("station-ticket-start", "", ticket, () => E6(H1));
 
-      d1("start", H1 === 5 ? "내 빵집 열기" : H1 === 6 ? "번외편 출발하기" : H1 === 0 ? "출발하기" : `${H1 + 1}장부터 출발하기`, t, () => {
-        y9();
-        E6(H1);
-      });
-    };
+  function syncSelection() {
+    const stage = O4[H1];
+    const isTycoon = H1 === 5;
+    const isExtra = Boolean(stage.x);
+    stops.forEach((button, index) => button.setAttribute("aria-pressed", index === H1));
+    info.textContent = stage.s;
+    start.firstElementChild.textContent = isTycoon ? "내 빵집 열기" : isExtra ? "번외편 출발" : H1 === 0 ? "대전역에서 출발" : `${stage.n}부터 시작`;
+    ticketStart.textContent = isTycoon ? "빵집으로 이동" : "이 여정 시작";
+    ticket.querySelector(".station-ticket-head span").textContent = stage.n;
+    choices.hidden = list.hidden = isTycoon;
 
-  refreshMenuRight = s;
-  s();
-  r0("div", "cr", "비공식 팬 게임 업그레이드 에디션 · 성심당과 공식 관계 없음 · 지도 자료 © OpenStreetMap contributors", $3);
+    if (isTycoon) {
+      const shop = p0.ty;
+      ticketContent.innerHTML = `<div class="station-ticket-stat"><span>누적 매출</span><b>${K1(shop?.tot || 0)}</b></div><p>${shop ? "하던 빵집에서 이어서 영업하세요." : "지갑에 있는 돈으로 빵집을 운영해 보세요."}</p>`;
+      return;
+    }
+    const trip = (isExtra ? Ja : z9)[p0.diff];
+    const count = Object.values(trip.l).reduce((sum, value) => sum + value, 0);
+    const best = isExtra ? p0.bestx : p0.best;
+    ticketContent.innerHTML = `<div class="station-ticket-stat"><span>열차 출발까지</span><b>${Ke(trip.t * (1 - (ja[H1] || 0)))}</b></div><p>전체 주문 ${count}개 · ${isExtra ? "가상 지점 2곳" : "성심당 4개 지점"}${best ? ` · 최고 보상 ${K1(best)}` : ""}</p>`;
+    breads.innerHTML = Object.entries(trip.l).map(([key, amount]) => `<div><span>${S1[key].n}</span><b>${amount}개</b></div>`).join("");
+    syncDifficulty();
+    syncTime();
+  }
+
+  refreshMenuRight = () => {
+    wallet.querySelector("b").textContent = K1(p0.won);
+    const canBuyGear = $m.some(([key, , , price, max]) => {
+      const level = p0.up[key] || 0;
+      return level < max && p0.won >= price * (level + 1);
+    });
+    shopButton.dataset.affordable = canBuyGear;
+    shopButton.title = canBuyGear ? "구매 가능한 장비가 있어요" : "장비 상점";
+    syncSelection();
+  };
+  refreshMenuRight();
+  r0("footer", "station-footer", "비공식 팬 게임 · 지도 자료 © OpenStreetMap contributors", frame);
+}
+
+function openPractice() {
+  const [panel, close] = openModal("조작 연습", { cls: "sm" });
+  r0("p", "lead", "대전역에서 성심당 본점까지 시간 제한 없이 달려 보세요. 연습 플레이는 지갑, 순위, 스탬프에 반영되지 않습니다.", panel);
+  r0("div", "set-sec practice-keys", je
+    ? "왼쪽 조이스틱으로 이동하고, 오른쪽 버튼으로 달리거나 점프하세요."
+    : `${m4("W", "A", "S", "D")} 이동 · ${m4("Shift")} 질주<br>${m4("Space")} 점프 · ${m4("E")} 부스터`, panel);
+  d1("start", "연습 시작", panel, () => {
+    close();
+    E6(0, true);
+  });
 }
 
 /* ---------------- Equipment Shop Modal (No Menu Rebuild Bug!) ---------------- */
@@ -4503,19 +4573,45 @@ function Ym() {
 function openBreadDex() {
   const [panel] = openModal("성심당 빵 도감", { cls: "wide" });
   const collected = l4.filter(k => (p0.dex[k] || 0) > 0).length;
-  r0("div", "dex-meta", `<span>대전 각 지점의 시그니처 빵을 수집하세요</span><b>${collected} / ${l4.length}</b>`, panel);
+  r0("div", "dex-meta", `<span>수집한 빵</span><b>${collected} / ${l4.length}</b>`, panel);
+  const filters = r0("div", "dex-filters", "", panel);
+  const search = r0("input", "dex-search", void 0, filters);
+  search.type = "search";
+  search.placeholder = "빵 이름 또는 지점 검색";
+  search.setAttribute("aria-label", search.placeholder);
+  const tabs = r0("div", "tabs dex-tabs", "", filters);
+  let active = "all";
+  const controls = [["all", "전체"], ["owned", "수집"], ["missing", "미수집"]].map(([key, label]) =>
+    d1("", label, tabs, () => { active = key; render(); })
+  );
+  const results = r0("p", "dex-results", "", panel);
+  results.setAttribute("role", "status");
   const grid = r0("div", "dex-grid", "", panel);
-  for (let k of l4) {
-    const b = S1[k], lore = BREAD_LORE[k] || { desc: "대전 빵지순례 추천 메뉴", branch: "대전" };
-    const cnt = p0.dex[k] || 0;
-    const isOnly = lore.branch.includes("한정");
-    r0(
-      "div",
-      "dex-card" + (cnt ? "" : " locked"),
-      `<div class="dex-orb" style="background:${b.c}">${cnt ? "✓" : "?"}</div><div class="dex-body"><div class="dex-top"><b>${b.n}</b><span class="dex-tag${isOnly ? " only" : ""}">${lore.branch}</span></div><p class="dex-desc">${lore.desc}</p><div class="dex-foot"><span>${K1(b.p)}</span>${cnt ? `<em>누적 ${cnt}개 구매</em>` : "<span>미수집</span>"}</div></div>`,
-      grid
-    );
+  const normalize = text => text.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  function render() {
+    controls.forEach((button, index) => {
+      const selected = ["all", "owned", "missing"][index] === active;
+      button.classList.toggle("on", selected);
+      button.setAttribute("aria-pressed", selected);
+    });
+    grid.replaceChildren();
+    const query = normalize(search.value);
+    for (const key of l4) {
+      const bread = S1[key], lore = BREAD_LORE[key];
+      const count = Number(p0.dex[key]) || 0;
+      if ((active === "owned" && !count) || (active === "missing" && count)) continue;
+      if (query && ![bread.n, lore.branch].some(value => normalize(value).includes(query))) continue;
+      r0(
+        "div",
+        "dex-card" + (count ? "" : " locked"),
+        `<div class="dex-orb" style="background:${bread.c}">${count ? "✓" : "?"}</div><div class="dex-body"><div class="dex-top"><b>${bread.n}</b><span class="dex-tag${lore.branch.includes("한정") ? " only" : ""}">${lore.branch}</span></div><p class="dex-desc">${lore.desc}</p><div class="dex-foot"><span>${K1(bread.p)}</span>${count ? `<em>누적 ${count}개 구매</em>` : "<span>미수집</span>"}</div></div>`,
+        grid
+      );
+    }
+    results.textContent = grid.childElementCount ? `빵 ${grid.childElementCount}종` : "조건에 맞는 빵이 없어요.";
   }
+  search.addEventListener("input", render);
+  render();
 }
 
 /* ---------------- NEW: Stamp Book / Achievements Modal (스탬프 투어) ---------------- */
@@ -4540,9 +4636,7 @@ function openStampBook() {
 
 /* ---------------- NEW: Settings & Controls Modal (설정 · 조작법) ---------------- */
 function openSettings() {
-  const [panel, close] = openModal("설정 · 조작법", {
-    onClose: () => { if (O2 === "menu" && refreshMenuRight) refreshMenuRight(); }
-  });
+  const [panel] = openModal("설정 · 조작법");
 
   // 1. Audio section
   const sAudio = r0("div", "set-sec", "", panel);
@@ -4558,6 +4652,7 @@ function openSettings() {
   const rBgm = r0("div", "set-row", `<div><b>배경음악 볼륨</b><small id="bgmPct">${Math.round((p0.bgmVol ?? 0.7) * 100)}%</small></div>`, sAudio);
   const bgmIn = document.createElement("input");
   Object.assign(bgmIn, { type: "range", min: 0, max: 100, value: Math.round((p0.bgmVol ?? 0.7) * 100) });
+  bgmIn.setAttribute("aria-label", "배경음악 볼륨");
   bgmIn.addEventListener("input", () => {
     p0.bgmVol = bgmIn.value / 100;
     rBgm.querySelector("#bgmPct").textContent = bgmIn.value + "%";
@@ -4569,6 +4664,7 @@ function openSettings() {
   const rSfx = r0("div", "set-row", `<div><b>효과음 볼륨</b><small id="sfxPct">${Math.round((p0.sfxVol ?? 0.85) * 100)}%</small></div>`, sAudio);
   const sfxIn = document.createElement("input");
   Object.assign(sfxIn, { type: "range", min: 0, max: 100, value: Math.round((p0.sfxVol ?? 0.85) * 100) });
+  sfxIn.setAttribute("aria-label", "효과음 볼륨");
   sfxIn.addEventListener("input", () => {
     p0.sfxVol = sfxIn.value / 100;
     rSfx.querySelector("#sfxPct").textContent = sfxIn.value + "%";
@@ -4619,9 +4715,11 @@ function openSettings() {
     flushSave();
     const blob = new Blob([JSON.stringify(p0, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `bbang-rush-save-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     F1("저장 파일을 내려받았어요", "good", 1800);
   });
   let resetConfirm = 0;
@@ -4631,14 +4729,18 @@ function openSettings() {
       resetBtn.textContent = "정말 초기화할까요?";
       return;
     }
-    localStorage.removeItem(Da);
-    localStorage.removeItem(LEGACY_KEY);
-    loadSave();
+    // Dispose the active shop before replacing state, since dispose saves its stock.
+    nt();
+    Object.assign(p0, structuredClone(ri));
+    try { localStorage.removeItem(LEGACY_KEY); } catch {}
+    applyGraphicsQuality(p0.qual);
+    _9(p0.mute);
+    fpsEl.style.display = "none";
     flushSave();
     Q2.marks();
-    close();
+    H1 = 0;
+    st();
     F1("저장 데이터를 초기화했습니다", "hot", 2200);
-    if (O2 === "menu") st();
   });
 }
 
@@ -4650,7 +4752,6 @@ function Ka(n) {
   Object.assign(t, { maxLength: 8, value: p0.nick, placeholder: "8자까지", autocomplete: "off", spellcheck: !1, enterKeyHint: "done" });
   for (let s of ["keydown", "keyup"])
     t.addEventListener(s, i => {
-      i.stopPropagation();
       s === "keydown" && i.key === "Enter" && !i.isComposing && t.blur();
     });
   r0("small", "", "별명과 기록은 이 브라우저에 안전하게 저장됩니다.", n);
@@ -4689,8 +4790,9 @@ function Zm(n, e, t, s) {
 }
 
 function Qa(n = 0, e = null, t = "today") {
-  let [s, i] = openModal("순위표", { cls: "onl" }),
-    r = n, o = t, a = r0("div", "tabs big", "", s), f = r0("div", "", "", s),
+  let [s, i] = openModal("순위표", { cls: "onl" });
+  r0("p", "lead", "이 브라우저의 내 기록과 게임에서 제공하는 라이벌 기록을 비교합니다.", s);
+  let r = n, o = t, a = r0("div", "tabs big", "", s), f = r0("div", "", "", s),
     p = h => Zm(f, h, o, u => { o = u; p(h); }),
     c = async h => {
       a.innerHTML = "";
@@ -4800,12 +4902,13 @@ var ef = (n, e) => {
   };
 
 /* ---------------- Game Flow & Stage Transitions ---------------- */
-function E6(n) {
+function E6(n, practice = false) {
+  if (tt) return;
   Q2.marks();
   let e = n === 6, t = (e ? Ja : z9)[p0.diff];
   D0 = {
     d: t, x: e, di: p0.diff, sp: [], list: t.l, got: {}, time: t.t * (1 - (ja[n] || 0)),
-    rank: 3, rk: [], coins: 0, comboBonus: 0, maxCombo: 0, ok: 100, hits: 0, from: n
+    rank: 3, rk: [], coins: 0, comboBonus: 0, maxCombo: 0, ok: 100, hits: 0, from: n, practice
   };
   if (!e) {
     ["hq", "lotte", "dcc"].slice(0, Math.max(0, n - 1)).forEach(i =>
@@ -4832,7 +4935,12 @@ function nf(n) {
     leg: n,
     time: D0.time,
     ok: D0.ok,
+    practice: D0.practice,
     end: e => {
+      if (D0.practice) {
+        B4(() => showPracticeResult(e));
+        return;
+      }
       tf();
       D0.time = e.time;
       D0.ok = e.ok;
@@ -4848,6 +4956,20 @@ function nf(n) {
   });
   gi(...Km[n]);
   xi(!0);
+}
+
+function showPracticeResult({ coins, hits }) {
+  nt();
+  O2 = "menu";
+  H1 = 0;
+  A6();
+  F4("menu");
+  $3.className = "scr res";
+  const card = r0("div", "rc", `<h2>연습 완주!</h2><p>성심당 본점에 도착했어요.<br>쿠폰 ${coins}장 · 충돌 ${hits}번</p>`, $3);
+  d1("start", "본편 출발하기", card, () => E6(0));
+  const actions = r0("div", "fx", "", card);
+  d1("lnk", "연습 다시 하기", actions, () => E6(0, true));
+  d1("lnk", "처음 화면으로", actions, () => B4(st));
 }
 
 function rf(n) {
@@ -4942,7 +5064,7 @@ function O9() {
   if (D0 && O2 !== "menu" && !(a2 instanceof F9)) {
     d1("btn-sec", "처음 구간 다시 시작", e, () => {
       close();
-      E6(D0.from);
+      E6(D0.from, D0.practice);
     });
   }
   d1("btn-sec", "📸 3D 화면 스냅샷 저장", e, () => takeSnapshot());
@@ -5130,7 +5252,10 @@ function sg(n, e) {
       C2.fade.value = et;
       G1.begin();
       if (O2 === "menu") {
-        T6 || (sg(r, o), z8(l1, J0.uWet.value > 0));
+        if (!$3.classList.contains("station")) {
+          sg(r, o);
+          z8(l1, J0.uWet.value > 0);
+        }
       } else if (a2) {
         if (!d5) {
           let a = window.__sub || 1;

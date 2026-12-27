@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const assert = require('node:assert/strict');
 
 const pubDir = path.join(__dirname, '..', 'public');
-const requiredFiles = ['index.html', 'app.js', 'css/fonts.css', 'css/style.css', 'assets/favicon.svg'];
+const requiredFiles = ['index.html', 'app.js', 'css/fonts.css', 'css/style.css', 'assets/favicon.svg', 'assets/daejeon-bakery.webp'];
 
 for (const f of requiredFiles) {
   const full = path.join(pubDir, f);
@@ -53,4 +54,20 @@ for (const ref of ['./css/fonts.css', './css/style.css', './app.js', './assets/f
   if (!html.includes(ref)) throw new Error(`index.html missing reference: ${ref}`);
 }
 console.log('PASS: index.html references verified');
+// First collision query before a traffic update, including after changing maps.
+const trafficSource = appJs.slice(
+  appJs.indexOf('var Kd =', appJs.indexOf('/* ---------------- Traffic Simulation')),
+  appJs.indexOf('/* ---------------- Outdoor Scene, Lighting, Weather')
+);
+const firstCollision = vm.runInNewContext(trafficSource + `
+  const traffic = Object.create(n9.prototype);
+  traffic.zone({ lanes: [] });
+  const beforeUpdate = traffic.hit(0, 0, 0.34);
+  traffic.near = [{ x: 0, z: 0 }];
+  traffic.zone({ lanes: [] });
+  [beforeUpdate, traffic.hit(0, 0, 0.34)];
+`, { S0: color => color });
+assert.equal(firstCollision[0], null);
+assert.equal(firstCollision[1], null);
+console.log('PASS: traffic collisions are initialized on map entry');
 console.log('ALL VERIFICATION CHECKS PASSED!');
