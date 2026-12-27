@@ -218,7 +218,7 @@ function buildJejuLandmarks() {
       building.set(stripe % 2 ? accent : "#fff5db", { r: 0.75 }).box(x + stripe, 3.25, z + 7.5, 1, 0.15, 2.6);
     }
     x1.add(building.mesh());
-    $1(x1, p1(h3[key].n, { w: 1024, h: 260, size: 105, y: 96, sub: stalls, sy: 212, ss: 46, bg: accent, fg: "#fff9e5" }), 10, 2.18, x, 4.48, z + 6.65);
+    $1(x1, p1(h3[key].n, { w: 1193, h: 260, size: 105, y: 96, sub: stalls, sy: 212, ss: 46, bg: accent, fg: "#fff9e5" }), 10, 2.18, x, 4.48, z + 6.65);
     const edges = [[x - 11, z - 6.5], [x + 11, z - 6.5], [x + 11, z + 6.5], [x - 11, z + 6.5]];
     edges.forEach(([ax, az], index) => p4(ax, az, ...edges[(index + 1) % edges.length]));
   }
@@ -230,7 +230,7 @@ function buildJejuLandmarks() {
   vessel.position.set(2, 0, 173);
   vessel.castShadow = true;
   x1.add(vessel);
-  $1(x1, p1("여객선 탑승구", { w: 1000, h: 200, size: 125, bg: "#255f60", fg: "#fff8e9" }), 6.5, 1.4, 0, 2.7, 145.6, Math.PI);
+  $1(x1, p1("여객선 탑승구", { w: 929, h: 200, size: 125, bg: "#255f60", fg: "#fff8e9" }), 6.5, 1.4, 0, 2.7, 145.6, Math.PI);
 }
 
 function jejuShopPier(room) {

@@ -14,6 +14,22 @@ const JEJU_REGION = {
   coverAlt: "제주 항구의 감귤 가판대를 지나 여객선을 향해 달리는 러너",
   footer: "제주 항구에서 영감을 받은 가상 지형과 상점 · 상품 가격은 게임용입니다.",
   saveKey: "bbangrush_v2_jeju",
+  // Rideable coastal electric bike. Each leg lists where stations may appear along its path (`stations`).
+  transport: {
+    id: "jejuEbike",
+    name: "전기 자전거",
+    sign: "전기 자전거",
+    color: "#1b9a84",
+    accent: "#fff8e1",
+    ring: "#7be7cd",
+    model: "ebike",
+    hint: "원 안에 들어가면 탑승합니다",
+    dismountHint: "X 키를 누르면 내립니다",
+    touchDismountHint: "하차 버튼을 누르면 내립니다",
+    mount: "전기 자전거를 탔습니다. 빨라지는 대신 크게 돕니다",
+    dismount: "전기 자전거에서 내렸습니다",
+    ach: "jeju_rider"
+  },
   products: {
     jejuMandarin: { n: "제주 감귤", p: 1600, c: "#f9942b", h: 0.08, bake: 1.5, model: "citrus" },
     jejuOmegi: { n: "오메기떡", p: 2800, c: "#835a67", h: 0.07, bake: 2.1, model: "riceCake" },
@@ -79,6 +95,7 @@ const JEJU_REGION = {
     { id: "early_bird", title: "여객선 여유 탑승", desc: "남은 시간 2분 이상 남기고 완주", reward: 15000, icon: "2M+" },
     { id: "coupon30", title: "제주길 쿠폰 수집가", desc: "한 번의 여정에서 쿠폰 30장 획득", reward: 10000, icon: "30+" },
     { id: "first_place", title: "항구의 선두", desc: "제주 달리기 구간에서 1등으로 도착", reward: 12000, icon: "#1" },
+    { id: "jeju_rider", title: "제주 바람 라이더", desc: "제주 해안 전기 자전거 타기", reward: 5000, icon: "BIKE" },
     { id: "tycoon3", title: "제주 장터 사장님", desc: "특산물 가게의 시설 3곳 열기", reward: 25000, icon: "CEO" },
     { id: "rank_s", title: "제주 S등급", desc: "제주 코스 최종 평가 S등급 달성", reward: 20000, icon: "S" }
   ],
@@ -167,30 +184,30 @@ const JEJU_REGION = {
   legs: {
     7: {
       z: JEJU_ZONE, p: [[0, 123], [0, 106], [-15, 91], [-49, 87], [-178, 87], [-205, 81], [-221, 57], [-222, 34], [-222, -187], [-221, -218], [-204, -239], [-178, -244], [-152, -244]],
-      goal: "바람시장", near: "바람시장 입구", win: "바람시장 도착!", race: 1, bike: 0, empty: true,
+      goal: "바람시장", near: "바람시장 입구", win: "바람시장 도착!", race: 1, bike: 0, stations: [80, 430], empty: true,
       intro: [1, "돌담길을 따라 바람시장으로"], markName: "바람시장 가는 길", at0: ["제주 항구", "Jeju Harbor"]
     },
     8: {
       z: JEJU_ZONE, p: [[-152, -244], [-138, -260], [-137, -298], [-123, -318], [-95, -321], [0, -321], [46, -315], [64, -296], [68, -264], [68, -236], [68, -212], [76, -200], [90, -193], [104, -190]],
-      goal: "올레 장터", near: "올레 장터 입구", win: "올레 장터 도착!", race: 1, bike: 0,
+      goal: "올레 장터", near: "올레 장터 입구", win: "올레 장터 도착!", race: 1, bike: 0, stations: [80, 290],
       intro: [2, "남쪽 해안로를 돌아 올레 장터로"], markName: "올레 장터 가는 길", at0: ["바람시장", "Market"],
       transition: { from: "jejuMarket", to: "jejuOlle", via: [60, 34], detail: "시장 남쪽과 해안로" }
     },
     9: {
       z: JEJU_ZONE, p: [[104, -190], [112, -172], [110, -140], [104, -104], [96, -70], [88, -40], [90, -12], [94, 10], [86, 23], [70, 27], [58, 26]],
-      goal: "애월 샌드 공방", near: "애월 샌드 공방 입구", win: "애월 샌드 공방 도착!", race: 1, bike: 0,
+      goal: "애월 샌드 공방", near: "애월 샌드 공방 입구", win: "애월 샌드 공방 도착!", race: 1, bike: 0, stations: [70, 180],
       intro: [3, "마을 중심로를 지나 애월 샌드 공방으로"], markName: "애월 샌드 공방 가는 길", at0: ["올레 장터", "Olle Market"],
       transition: { from: "jejuOlle", to: "jejuAewol", via: [163, 2], detail: "올레 장터와 마을 중심로" }
     },
     10: {
       z: JEJU_ZONE, p: [[58, 26], [80, 30], [110, 28], [136, 20], [156, 4], [170, -18], [182, -44], [191, -76], [196, -106], [192, -124], [187, -133]],
-      goal: "바다 선물가게", near: "선물가게 입구", win: "선물가게 도착!", race: 1, bike: 0,
+      goal: "바다 선물가게", near: "선물가게 입구", win: "선물가게 도착!", race: 1, bike: 0, stations: [70, 170],
       intro: [4, "애월 카페 길을 지나 선물가게로"], markName: "선물가게 가는 길", at0: ["애월 샌드 공방", "Aewol Sand"],
       transition: { from: "jejuAewol", to: "jejuGifts", via: [280, 22], detail: "애월 바닷길과 선물가게 거리" }
     },
     11: {
       z: JEJU_ZONE, p: [[187, -133], [213, -133], [255, -133], [276, -117], [277, -91], [277, 22], [277, 71], [261, 93], [233, 103], [105, 104], [65, 106], [39, 120], [16, 133], [0, 143]],
-      goal: "여객선 탑승구", near: "여객선 선착장", win: "여객선 도착!", race: 1, bike: 0, returnLeg: true,
+      goal: "여객선 탑승구", near: "여객선 선착장", win: "여객선 도착!", race: 1, bike: 0, stations: [100, 430], returnLeg: true,
       intro: [5, "여객선이 떠나기 전에 항구로"], markName: "여객선 가는 길", at0: ["바다 선물가게", "Souvenir Shop"],
       transition: { from: "jejuGifts", to: "harbor", via: [322, 140], detail: "제주 항구로 돌아가는 길" }
     }

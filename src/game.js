@@ -291,40 +291,46 @@ function jd() {
   );
 }
 
-var la = () => {
-  let n = jd();
-  return n.set("#1fb6a6", { r: 0.55 }).rbox(0, 1.2, -0.55, 0.46, 0.44, 0.46, 0.05), n.build();
+var la = (n = "#1fb6a6") => {
+  let e = jd();
+  return e.set(n, { r: 0.55 }).rbox(0, 1.2, -0.55, 0.46, 0.44, 0.46, 0.05), e.build();
 };
 
-function i9() {
-  let n = new A0();
-  for (let e of [0.55, -0.53]) {
-    n.set("#16181a", { r: 0.9 }).add(new A2(0.325, 0.026, 8, 28), y1(0, 0.35, e, Math.PI / 2));
-    n.set("#c9cdd0", { r: 0.3, me: 0.8 }).add(new A2(0.3, 0.012, 6, 28), y1(0, 0.35, e, Math.PI / 2));
-    for (let t = 0; t < 9; t++) {
-      let s = t * 0.698;
-      n.bar([0, 0.35, e], [0, 0.35 + Math.cos(s) * 0.3, e + Math.sin(s) * 0.3], 0.003, 3);
+// Rideable transport models. Daejeon's Tashu uses the green shared bike (i9);
+// Jeju's electric bike reuses the frame with a mint finish, tangerine basket, battery pack and headlight.
+function i9(n = "#1ea35a", e = "#d8dcde", t = null) {
+  let s = new A0();
+  for (let i of [0.55, -0.53]) {
+    s.set("#16181a", { r: 0.9 }).add(new A2(0.325, 0.026, 8, 28), y1(0, 0.35, i, Math.PI / 2));
+    s.set("#c9cdd0", { r: 0.3, me: 0.8 }).add(new A2(0.3, 0.012, 6, 28), y1(0, 0.35, i, Math.PI / 2));
+    for (let r = 0; r < 9; r++) {
+      let o = r * 0.698;
+      s.bar([0, 0.35, i], [0, 0.35 + Math.cos(o) * 0.3, i + Math.sin(o) * 0.3], 0.003, 3);
     }
-    n.set("#f4f6f4", { r: 0.4 }).add(new A2(0.365, 0.02, 6, 14, 2.2), y1(0, 0.35, e, Math.PI / 2, [1, 1, 2.6], 0, 0.6));
+    s.set("#f4f6f4", { r: 0.4 }).add(new A2(0.365, 0.02, 6, 14, 2.2), y1(0, 0.35, i, Math.PI / 2, [1, 1, 2.6], 0, 0.6));
   }
   return (
-    n
-      .set("#1ea35a", { r: 0.3, me: 0.2 })
+    s
+      .set(n, { r: 0.3, me: 0.2 })
       .tube([[0, 0.82, 0.42], [0, 0.5, 0.22], [0, 0.34, -0.04], [0, 0.36, -0.5]], 0.034, 8)
       .bar([0, 0.34, -0.04], [0, 0.86, -0.2], 0.024)
       .bar([0, 0.82, 0.42], [0, 0.35, 0.55], 0.022)
       .bar([0, 0.82, 0.42], [0, 1, 0.36], 0.022)
       .bar([0, 0.62, -0.13], [0, 0.36, -0.53], 0.014),
-    n
+    s
       .set("#1a1b1d", { r: 0.6 })
       .rbox(0, 0.9, -0.22, 0.16, 0.06, 0.27, 0.03)
       .tube([[-0.3, 1.03, 0.22], [-0.16, 1.04, 0.34], [0.16, 1.04, 0.34], [0.3, 1.03, 0.22]], 0.016, 6),
-    n.set("#d8dcde", { r: 0.4, me: 0.6 }).rbox(0, 0.82, 0.62, 0.36, 0.22, 0.26, 0.03),
-    n.set("#33363a", { r: 0.4, me: 0.7 }).cyl(0, 0.34, -0.04, 0.1, 0.1, 0.02, 16, 0, Math.PI / 2),
-    n.set("#ff3a2a", { r: 0.3, e: 1 }).ball(0, 0.72, -0.72, 0.03, 0.03, 0.02, 6),
-    n.build()
+    s.set(e, { r: 0.4, me: 0.6 }).rbox(0, 0.82, 0.62, 0.36, 0.22, 0.26, 0.03),
+    s.set("#33363a", { r: 0.4, me: 0.7 }).cyl(0, 0.34, -0.04, 0.1, 0.1, 0.02, 16, 0, Math.PI / 2),
+    s.set("#ff3a2a", { r: 0.3, e: 1 }).ball(0, 0.72, -0.72, 0.03, 0.03, 0.02, 6),
+    t && s.set(t, { r: 0.45, me: 0.35 }).rbox(0, 0.58, -0.1, 0.19, 0.3, 0.46, 0.05),
+    t && s.set("#fff2c4", { r: 0.3, e: 1.4 }).ball(0, 0.98, 0.57, 0.075, 0.075, 0.06, 10),
+    s.build()
   );
 }
+
+var jejuEbike = () => i9("#1b9a84", "#f6a13a", "#f6a13a");
 
 /* ---------------- Traffic Simulation ---------------- */
 var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d1f22", "#3c4a42", "#dcdcd8", "#4a4e54"].map(S0),
@@ -348,9 +354,12 @@ var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d
       this.near = [];
       if (e.lanes) {
         this.lanes = e.lanes;
+        this.crossings = e.crossings || (e.crossings = new Map());
         return;
       }
       I1(99);
+      e.crossings = new Map();
+      this.crossings = e.crossings;
       this.lanes = e.lanes = f0.lanes.map((t, s) => {
         let i = [];
         for (let f = 0; f < t.p.length; f += 2) i.push([t.p[f] / 10, t.p[f + 1] / 10]);
@@ -359,17 +368,26 @@ var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d
         let o = { p: i, s: r, len: r[r.length - 1], cars: [], stops: [] };
         for (let f of f0.zebra)
           if (f.length > 6) {
-            let [p, c, l, h, u] = f, d = 9, x = 0;
+            let [p, c, l, h, u, b] = f, d = 9, x = 0;
             for (let _ = 0; _ < o.len; _ += 1) {
               let [y, v] = this.at(o, _), E = Math.hypot(y - p, v - c);
               E < d && ((d = E), (x = _));
             }
-            let [, , g, m] = this.at(o, x);
-            d < u / 2 && Math.abs(g * l + m * h) > 0.7 && f[7] && this.appr(f, g, m, o, x) && o.stops.push({ s: x - 4.4, j: f[6], ax: zt(l, h) });
+            let [, , g, m] = this.at(o, x), Q = Math.abs(g * l + m * h),
+              // Crosswalk data may give its axis along the lane (Daejeon: l,h parallel to the lane)
+              // or across it (Jeju): "spans" is the extent across the lane (road width), "depth" the extent along the lane.
+              spans = Q > 0.7 ? u : b, depth = Q > 0.7 ? b : u;
+            if (d >= spans / 2) continue;
+            let ax = zt(g, m);
+            e.crossings.set(f, ax);
+            f[7] && this.appr(f, g, m, o, x) && o.stops.push({ s: x - depth / 2 - 1.4, e: x + depth / 2, j: f[6], ax });
           }
         let a = x0(5, 30);
         for (; a < o.len - 6; ) {
           let f = M1(["sedan", "sedan", "suv", "suv", "mini", "taxi", "taxi", "truck", s % 3 === 0 ? "bus" : "sedan"]);
+          // Never start a parked car inside a crosswalk; push it past the stop zone first.
+          for (let g of o.stops) if (a + this.len[f] / 2 > g.s - 1 && a - this.len[f] / 2 < g.e + 1) a = g.e + 2 + this.len[f] / 2;
+          if (a >= o.len - 6) break;
           o.cars.push({
             s: a,
             v: 6,
@@ -398,12 +416,30 @@ var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d
       let o = f0.junc[e[6]], a = this.at(i, Math.min(i.len, r + 9)), f = Math.hypot(o[0] - e[0], o[1] - e[1]);
       return f < 9 || Math.hypot(a[0] - o[0], a[1] - o[1]) < f;
     }
+    // Pedestrian "walk" signal. Vehicles on the same axis are red for the whole walk window, with a
+    // 1.8 s clearance after vehicle green ends and a 0.8 s buffer before vehicle green starts again.
     walk(e, t, s) {
-      return !this.green(e, t, s) && !this.green(e, t, s - 1.3) && !this.green(e, t, s + 0.8);
+      return !this.green(e, t, s) && !this.green(e, t, s - 1.8) && !this.green(e, t, s + 0.8);
     }
     green(e, t, s) {
-      let i = (s + e * 5) % 22;
+      let i = (((s + e * 5) % 22) + 22) % 22;
       return t === 0 ? i < 7.5 : i > 11 && i < 18;
+    }
+    // Single source of truth: the axis of the vehicle lanes a crosswalk actually crosses (from zone()).
+    crossingAxis(e) {
+      let t = this.crossings && this.crossings.get(e);
+      return t === void 0 ? zt(e[2], e[3]) : t;
+    }
+    walkCross(e, t) {
+      return this.walk(e[6], this.crossingAxis(e), t);
+    }
+    // Speed cap (m/s) for a car whose front bumper is `d` metres before a crosswalk stop line.
+    // null = no cap: vehicle green, already at/past the stop line (clear the crosswalk), or too close to stop safely.
+    stopSpeed(e, d, v, t) {
+      if (this.green(e.j, e.ax, t)) return null;
+      if (d <= 0.05) return null;
+      let s = (v * v) / 26;
+      return v > 3.5 && d < s + 0.6 ? null : Math.max(0, (d - 0.35) * 1.3);
     }
     update(e, t, s, i, r) {
       for (let o in this.pool) this.pool[o].begin();
@@ -417,9 +453,10 @@ var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d
             p = Math.min(p, Math.max(0, (g - 2.2) * 0.9));
           }
           for (let g of o.stops) {
-            let m = g.s - c - f.s,
-              _ = a && a.v < 2.5 && a.s - this.len[a.ty] / 2 - g.s > -2 && a.s - this.len[a.ty] / 2 - g.s < c * 2 + 11;
-            m > -1.5 && m < 26 && (_ || !this.green(g.j, g.ax, t)) && (p = Math.min(p, Math.max(0, m * 0.8)));
+            let m = g.s - c - f.s;
+            if (m < -3 || m > 30) continue;
+            let _ = this.stopSpeed(g, m, f.v, t);
+            _ !== null && (p = Math.min(p, _));
           }
           let [l, h, u, d] = this.at(o, f.s), x = Math.hypot(l - i.x, h - i.z);
           if (x < 60)
@@ -755,8 +792,9 @@ async function da(n) {
 var sm, nm;
 function im(n) {
   I1(55 + n);
-  let e = new R1((sm ||= la()).clone(), 46, x1),
-    t = new R1((nm ||= i9()).clone(), 40, x1);
+  let q = transportConfig(zoneRegions[n] || activeRegion),
+    e = new R1((transportGeo["scooter:" + q.id] ||= la(q.model === "ebike" ? q.color : "#1fb6a6")).clone(), 46, x1),
+    t = new R1((transportGeo["bike:" + q.id] ||= transportModel(q)).clone(), 40, x1);
   e.begin();
   t.begin();
   let s = 0;
@@ -1321,10 +1359,12 @@ ma(si);
 var ni = r0("div", "tb", void 0, si),
   Sa = r0("button", "tbig", "달리기", ni),
   pm = r0("button", "tsm", "점프", ni),
-  lm = r0("button", "tsm bo", "부스터", ni);
+  lm = r0("button", "tsm bo", "부스터", ni),
+  xm = r0("button", "tsm out", "하차", ni);
 m9(lm, () => { n1.act = !0; });
 m9(Sa, () => Zn(1), () => Zn(0));
 m9(pm, () => { n1.jump = !0; });
+m9(xm, () => { O2 === "run" && a2 && a2.bike && a2.dismount(); });
 
 var d4 = n => {
   si.className = "touch " + (n || "off");
@@ -1468,9 +1508,9 @@ var wa = () => {
     n ? Je.set("Escape", n) : Je.delete("Escape");
   };
 
-/* ---------------- Boost Pads, Tashu Stations & Particles ---------------- */
-var hm = S0("#ff8a1e"), um = S0("#35e0b0"), dm = S0("#ffd34a"), mm = S0("#3fd07a"),
-  Zt, _6, b6, M6, Jt, S6, Yt = null;
+/* ---------------- Boost Pads, Rideable Transport Stations & Particles ---------------- */
+var hm = S0("#ff8a1e"), um = S0("#35e0b0"), dm = S0("#ffd34a"),
+  Zt, _6, b6, Jt, S6 = null;
 
 function Ea() {
   if (Zt) return;
@@ -1495,27 +1535,57 @@ function Ea() {
   t.at(null).box(0, 0.056, -0.34, 0.2, 0.012, 0.62);
   b6 = new R1(t.build(), 16, l1, { cast: !1 });
 
-  let s = new A0().set("#e9eeec", { r: 0.4, me: 0.3 }).cyl(0, 1.5, 0, 0.06, 0.06, 3, 10).rbox(0, 0.06, 0, 5.4, 0.12, 0.5, 0.03);
-  for (let r = 0; r < 6; r++) s.set("#1ea35a", { r: 0.4 }).rbox(-2.3 + r * 0.92, 0.4, 0, 0.12, 0.7, 0.16, 0.03);
-  s.set("#1ea35a", { r: 0.4, e: 0.5 }).rbox(0, 2.95, 0, 0.14, 0.74, 1.7, 0.05);
-  M6 = new R1(s.build(), 6, l1);
-
   let i = new A0().set("#fff", { r: 0.4, e: 1, pt: 1 }).add(new A2(1.5, 0.07, 6, 40), y1(0, 0.05, 0, 0, 1, Math.PI / 2, 0));
   Jt = new R1(i.build(), 6, l1, { cast: !1 });
   S6 = new R1(new A0().set("#fff", { r: 1, e: 1, pt: 1 }).ball(0, 0, 0, 0.13, 0.13, 0.13, 7).build(), 90, l1, { cast: !1 });
   S2.push(Jt.m);
 }
 
-var gm = () => {
-    let n = N1({ map: p1("타슈", { w: 512, h: 224, size: 170, bg: "#1ea35a" }), roughness: 0.5 }, { key: "tashu", emis: "totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*.9);" });
-    return Array.from({ length: 6 }, () => {
-      let e = new O0(new a3(1.56, 0.66), n);
-      e.visible = !1;
-      l1.add(e);
-      return e;
-    });
+/* Region rideable transport: each region declares region.transport (name, sign, colors, model, messages). */
+var TRANSPORT_DEFAULT = {
+    id: "tashu", name: "타슈", sign: "타슈", color: "#1ea35a", accent: "#f4fffb", ring: "#35e0b0", model: "bike",
+    hint: "원 안에 들어가면 탑니다", dismountHint: "X 키를 누르면 내립니다", touchDismountHint: "하차 버튼을 누르면 내립니다",
+    mount: "타슈를 탔습니다. 빨라지는 대신 크게 돕니다", dismount: "타슈에서 내렸습니다", ach: "tashu_rider"
   },
-  Ta = new Set();
+  transportRacks = {},
+  transportLabels = {},
+  transportPools = {},
+  transportGeo = {},
+  transportModels = { bike: () => i9(), ebike: () => jejuEbike() };
+
+function transportConfig(e = activeRegion) {
+  let n = { ...TRANSPORT_DEFAULT, ...(e.transport || {}) };
+  return je ? { ...n, dismountHint: n.touchDismountHint } : n;
+}
+function transportModel(n) {
+  return (transportModels[n.model] || transportModels.bike)();
+}
+function transportRack(n) {
+  if (!transportRacks[n.id]) {
+    let e = new A0().set("#e9eeec", { r: 0.4, me: 0.3 }).cyl(0, 1.5, 0, 0.06, 0.06, 3, 10).rbox(0, 0.06, 0, 5.4, 0.12, 0.5, 0.03);
+    for (let t = 0; t < 6; t++) e.set(n.color, { r: 0.4 }).rbox(-2.3 + t * 0.92, 0.4, 0, 0.12, 0.7, 0.16, 0.03);
+    e.set(n.color, { r: 0.4, e: 0.5 }).rbox(0, 2.95, 0, 0.14, 0.74, 1.7, 0.05);
+    transportRacks[n.id] = new R1(e.build(), 6, l1);
+  }
+  return transportRacks[n.id];
+}
+function transportLabel(n) {
+  if (!transportLabels[n.id]) {
+    let e = N1({ map: p1(n.sign, { w: 512, h: 216, size: 168, fg: n.accent, bg: n.color }), roughness: 0.5 }, { key: "transportSign", emis: "totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*.9);" });
+    transportLabels[n.id] = Array.from({ length: 6 }, () => {
+      let t = new O0(new a3(1.56, 0.66), e);
+      t.visible = !1;
+      l1.add(t);
+      return t;
+    });
+  }
+  for (let e in transportLabels) if (e !== n.id) transportLabels[e].forEach(t => (t.visible = !1));
+  return transportLabels[n.id];
+}
+function transportPool(n) {
+  return (transportPools[n.id] ||= new R1(transportModel(n), 30, l1));
+}
+var Ta = new Set();
 
 function Aa(n, e, t) {
   let s = [], i = [], r = [];
@@ -1562,7 +1632,7 @@ function Aa(n, e, t) {
       u - h >= 4 && u - h < 26 && [x * 0.5, x].every(g => a(d, g) < 0.3) && s.every(g => Math.abs(g.s - d) > 24) && p(d, "j", Math.max(7.6, Math.min(14, (11 * x) / 13.6 / 2)), x);
     }
   }
-  for (let l of t.tashu || []) {
+  for (let l of t.stations || t.tashu || []) {
     let h = null;
     for (let u of [0, 1])
       for (let d = -10; d < 44 && !h; d++)
@@ -1628,8 +1698,8 @@ function pe(n, e, t, s, i, r, o, a = 1) {
 var le = { b: hm, j: um, y: dm };
 
 function Ra(n, e, t, s, i) {
-  Yt ||= gm();
-  for (let o of [Zt, _6, b6, M6, Jt, S6]) o.begin();
+  let q = transportConfig(), C = transportRack(q), Yt = transportLabel(q), R = S0(q.ring);
+  for (let o of [Zt, _6, b6, C, Jt, S6]) o.begin();
   let r = 0;
   for (let o of n.pads) {
     o.cd -= t;
@@ -1647,7 +1717,7 @@ function Ra(n, e, t, s, i) {
     if (a > 150) continue;
     r++;
     let p = m3(o.x, o.z), c = o.ry + Math.PI / 2;
-    M6.put(o.x, p, o.z, c);
+    C.put(o.x, p, o.z, c);
     let l = Math.sin(o.ry), h = Math.cos(o.ry);
     if (o.slim) for (let u of o.used ? [1.5] : [-1.5, 1.5]) i.put(o.x + l * u + o.ox, p, o.z + h * u + o.oz, o.ry, 1);
     else for (let u = 0; u < 5; u++) { let d = -1.84 + u * 0.92; (u === 2 && o.used) || i.put(o.x + l * d, p, o.z + h * d, c, 1); }
@@ -1655,9 +1725,9 @@ function Ra(n, e, t, s, i) {
     f.position.set(o.x - l * 0.08, p + 2.95, o.z - h * 0.08);
     f.rotation.y = o.ry + Math.PI;
     if (!e.bike) {
-      Jt.put(o.rx, p, o.rz, 0, 1 + Math.sin(s * 4) * 0.05, 0, 0, mm);
-      a < 46 && G1.put("ts" + o.s, "<b>타슈</b><i>원 안에 들어가면 탑니다</i>", o.rx, p + 1.5, o.rz, "tb gn", 46);
-    }
+      Jt.put(o.rx, p, o.rz, 0, 1 + Math.sin(s * 4) * 0.05, 0, 0, R);
+      a < 46 && G1.put("ts" + o.s, `<b>${q.name}</b><i>${q.hint}</i>`, o.rx, p + 1.5, o.rz, "tb gn", 46);
+    } else a < 32 && G1.put("ts" + o.s, `<b>${q.name}</b><i>${q.dismountHint}</i>`, o.rx, p + 1.5, o.rz, "tb gn", 32);
   }
   for (let o = r; o < Yt.length; o++) Yt[o].visible = !1;
   for (let o = jt.length; o--; ) {
@@ -1669,12 +1739,14 @@ function Ra(n, e, t, s, i) {
     let f = 1 - a.t / a.d;
     S6.put(a.x, a.y, a.z, 0, 0.25 + f * 0.75, 0, 0, [a.c[0] * (1 + f), a.c[1] * (0.6 + f * 0.8), a.c[2]]);
   }
-  for (let o of [Zt, _6, b6, M6, Jt, S6]) o.end();
+  for (let o of [Zt, _6, b6, C, Jt, S6]) o.end();
 }
 
 function Ia() {
-  for (let n of [Zt, _6, b6, M6, Jt, S6]) n && (n.begin(), n.end());
-  Yt && Yt.forEach(n => (n.visible = !1));
+  for (let n of [Zt, _6, b6, Jt, S6]) n && (n.begin(), n.end());
+  for (let n in transportRacks) transportRacks[n].begin(), transportRacks[n].end();
+  for (let n in transportLabels) transportLabels[n].forEach(e => (e.visible = !1));
+  for (let n in transportPools) transportPools[n].begin(), transportPools[n].end();
   jt.length = 0;
 }
 
@@ -1885,6 +1957,11 @@ const mapAnchors = {
   dcc: D4, westStation: d2, northStation: R3, bridge: f0.sky
 };
 const x3 = Object.assign({}, ...REGIONS.map(region => region.createLegs?.(mapAnchors) ?? region.legs));
+const zoneRegions = {};
+for (const region of REGIONS) {
+  const regionLegs = region.createLegs?.(mapAnchors) ?? region.legs;
+  for (const leg of Object.values(regionLegs)) if (zoneRegions[leg.z] === undefined) zoneRegions[leg.z] = region;
+}
 for (const leg of Object.values(x3)) {
   const spline = new J4(leg.p.map(([x, z]) => new D(x, 0, z)), false, "catmullrom", 0.12);
   leg.p = spline.getSpacedPoints(Math.max(1, Math.round(spline.getLength() / 1.6))).map(point => [point.x, point.z]);
@@ -1985,7 +2062,6 @@ function pi() {
     l1.add(he);
     S2.push(he);
     Ea();
-    ce = new R1(i9(), 30, l1);
     e5 = new R1(re("soboro"), 90, l1);
   }
 }
@@ -2078,6 +2154,7 @@ var w9 = class {
     this.ld = e.leg > 1 && !this.L.empty;
     this.P = n5[e.leg];
     let t = e3(this.P, 1.5);
+    ce = transportPool(transportConfig());
     this.ride(!!this.L.bike);
     this.bn = 1 + p0.up.boost;
     this.bt = 0;
@@ -2142,6 +2219,8 @@ var w9 = class {
     this.ui();
     F4("run");
     d4("run");
+    si.classList.toggle("riding", !!this.bike);
+    Je.set("KeyX", () => { if (!d5 && modalStack.length === 0) this.dismount(); });
     this.cs = "c";
     N0("chime");
   }
@@ -2150,6 +2229,16 @@ var w9 = class {
     let t = p0.up.shoes;
     this.vR = e ? 13.2 + t * 0.3 : 8.4 + t * 0.55;
     this.vB = e ? 18.2 + t * 0.4 : 12.2 + t * 0.7;
+    si && si.classList.toggle("riding", !!e);
+  }
+  dismount() {
+    if (!this.bike || this.done || this.down > 0) return;
+    let e = transportConfig();
+    this.ride(!1);
+    this.bt = 0;
+    this.shake = Math.max(this.shake, 0.12);
+    N0("bell");
+    F1(e.dismount, "", 1700);
   }
   boost(e = 2.3) {
     this.bt = Math.max(this.bt, e + p0.up.boost * 0.15);
@@ -2213,7 +2302,7 @@ var w9 = class {
       "tip",
       je
         ? "왼쪽을 끌어 방향 · 앞으로는 저절로 달립니다"
-        : `${m4("W")} 달리기 ${m4("A", "D")} 방향 ${m4("Shift")} 질주 ${m4("Space")} 점프(2단 가능) ${m4("E")} 부스터 ${m4("V")} 시점`,
+        : `${m4("W")} 달리기 ${m4("A", "D")} 방향 ${m4("Shift")} 질주 ${m4("Space")} 점프(2단 가능) ${m4("E")} 부스터 ${m4("X")} 하차 ${m4("V")} 시점`,
       T1
     );
   }
@@ -2284,7 +2373,7 @@ var w9 = class {
       let e0 = 0;
       for (let H of this.zb || []) {
         let j = H[0] - s.x, v0 = H[1] - s.z, V0 = Math.abs(j * -H[3] + v0 * H[2]), R0 = Math.abs(j * H[2] + v0 * H[3]);
-        V0 > H[4] / 2 + 0.6 && V0 < H[4] / 2 + 3 + this.v * 0.55 && R0 < 5 && j * Math.sin(this.h) + v0 * Math.cos(this.h) > 0 && (e1 => !X3.walk(H[6], e1, t) || !X3.walk(H[6], e1, t + 1.8))(zt(H[2], H[3])) && !this.dev.pads.some(e1 => e1.t === "j" && Math.abs(e1.s - i.s[this.near]) < 16) && !this.fly && (e0 = 1);
+        V0 > H[4] / 2 + 0.6 && V0 < H[4] / 2 + 3 + this.v * 0.55 && R0 < 5 && j * Math.sin(this.h) + v0 * Math.cos(this.h) > 0 && (!X3.walkCross(H, t) || !X3.walkCross(H, t + 1.8)) && !this.dev.pads.some(e1 => e1.t === "j" && Math.abs(e1.s - i.s[this.near]) < 16) && !this.fly && (e0 = 1);
       }
       let u0 = i.s[this.near], F0 = e3(i, u0 + 1), r1 = e3(i, Math.min(i.len - 1, u0 + 4 + this.v * 0.9)),
         X0 = Math.abs(Math.atan2(F0[2] * r1[3] - F0[3] * r1[2], F0[2] * r1[2] + F0[3] * r1[3]));
@@ -2382,12 +2471,13 @@ var w9 = class {
       if (!this.bike && this.air <= 0) {
         for (let P of this.dev.sta) {
           if (Math.hypot(P.rx - s.x, P.rz - s.z) < 1.7) {
+            let q = transportConfig();
             this.ride(!0);
             P.used = 1;
             this.shake = 0.2;
             N0("bell");
-            F1("타슈를 탔습니다. 빨라지는 대신 크게 돕니다", "good", 2200);
-            if (!this.o.practice) unlockAch("tashu_rider");
+            F1(q.mount, "good", 2200);
+            if (!this.o.practice) unlockAch(q.ach);
           }
         }
       }
@@ -2640,9 +2730,9 @@ var w9 = class {
     G !== this.pb && !this.air && this.v > 1 && ((this.pb = G), N0(this.bike ? "wheel" : "step"));
     X3.update(e, t, [s, ...N4.L.filter(P => r2(P.x, P.z) === 2), ...this.rv.filter(P => r2(P.x, P.z) === 2)], f1.position, () => N0("horn"));
 
-    for (let P of (this.zb ||= f0.zebra.filter(k => k.length > 6 && i.p.some(Z => Math.hypot(Z[0] - k[0], Z[1] - k[1]) < 7)))) {
+    for (let P of (this.zb ||= f0.zebra.filter(k => k.length > 6 && k[7] && i.p.some(Z => Math.hypot(Z[0] - k[0], Z[1] - k[1]) < 7)))) {
       if (Math.hypot(P[0] - s.x, P[1] - s.z) > 34) continue;
-      let Z = zt(P[2], P[3]), J = X3.walk(P[6], Z, t);
+      let J = X3.walkCross(P, t);
       G1.put("z" + P[0], J ? "<b>건너세요</b>" : "<b>기다리세요</b>", P[0], 2.5, P[1], "tb " + (J ? "gn" : "rd"), 40);
     }
 
@@ -2831,8 +2921,9 @@ var w9 = class {
     he.visible = !1;
     Ia();
     za();
-    ce.begin(); ce.end();
+    ce && (ce.begin(), ce.end());
     e5.begin(); e5.end();
+    Je.delete("KeyX");
     C2.blur.value = 0;
     d4();
     Qn(0, 0, 0);
@@ -3433,6 +3524,59 @@ var a5 = class {
   },
   D9 = () => { J0.uNight.value = 0; J0.uWet.value = 0; qn(zm); C2.blur.value = 0; };
 
+/* ---------------- Checkout Register Queue Helpers ---------------- */
+// Shoppers join a register queue (st === "q") as soon as they leave the shelves, then walk to the counter.
+// Only a shopper who finished that walk (!entry.p) is actually waiting or being served at the counter.
+function customerAtCounter(entry) {
+  return !!entry && !entry.me && entry.st === "q" && !entry.p;
+}
+function registerReady(entry) {
+  return !!entry && (!!entry.me || customerAtCounter(entry));
+}
+function registerWaiting(q) {
+  let n = 0;
+  for (let entry of q) if (customerAtCounter(entry)) n++;
+  return n;
+}
+function registerAhead(q) {
+  let me = q.findIndex(entry => entry.me);
+  if (me < 0) return registerWaiting(q);
+  let n = 0;
+  for (let i = 0; i < me; i++) if (customerAtCounter(q[i])) n++;
+  return n;
+}
+function registerNext(q) {
+  let me = q.findIndex(entry => entry.me);
+  for (let i = 0; i < q.length && (me < 0 || i <= me); i++) if (registerReady(q[i])) return q[i];
+  return null;
+}
+// One step of a register queue: the player joins/leaves, the current customer (or player) is served,
+// and the number of customers actually at the counter ahead of the player is returned.
+function registerStep(reg, dt, join, items, onPaid, onCustomerDone) {
+  let me = reg.q.findIndex(entry => entry.me);
+  if (join && me < 0) reg.q.push({ me: 1 });
+  if (!join && me >= 0) {
+    let entry = reg.q[me];
+    reg.q.splice(me, 1);
+    if (reg.cur === entry) (reg.cur = null), (reg.t = 0);
+  }
+  if (reg.cur && reg.q.indexOf(reg.cur) < 0) reg.cur = null;
+  if (!reg.cur) reg.cur = registerNext(reg.q);
+  let head = reg.cur, progress = 0;
+  if (head && registerReady(head)) {
+    reg.t += dt;
+    let duration = head.me ? 0.7 + items * 0.07 : 1.5;
+    progress = head.me ? Math.min(1, reg.t / duration) : 0;
+    if (reg.t >= duration) {
+      reg.t = 0;
+      reg.cur = null;
+      let index = reg.q.indexOf(head);
+      index >= 0 && reg.q.splice(index, 1);
+      head.me ? onPaid() : onCustomerDone(head);
+    }
+  }
+  return { ahead: registerAhead(reg.q), progress: join ? progress : 0 };
+}
 /* ---------------- Bakery Interior Shopping Mode (U9) ---------------- */
 var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
   Gm = L4("#fbf7ee", "#2f3338", "#1d1712", "#a8261e", _1.chef, 1, 0.2),
@@ -3636,7 +3780,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
         s = this.tb.filter(i => i.n > 0 && this.need(i.k) > 0).sort((i, r) => Math.hypot(i.x - e.x, i.z - e.z) - Math.hypot(r.x - e.x, r.z - e.z))[0];
       if (s) t(s.x + (e.x > s.x ? 0.5 : -0.5), s.z + 1.02);
       else if (e.c.length) {
-        let i = this.pqr || this.rg.slice().sort((r, o) => r.q.length - o.q.length)[0];
+        let i = this.pqr || this.rg.slice().sort((r, o) => registerWaiting(r.q) - registerWaiting(o.q))[0];
         t(i.x - 2.3, i.z + 1.15);
       } else {
         let i = this.gate || this.ex;
@@ -3756,25 +3900,16 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       this.pqr = null;
       for (let o of this.rg) {
         s.crowd.put(o.x + 1.05, 0, o.z, -Math.PI / 2, Gm, { ph: t * 3, am: 0, ca: 0.75 });
-        let a = o.x - 2.3, f = o.z + 1.15, p = Math.abs(i.x - a) < 0.85 && Math.abs(i.z - f) < 0.55 && i.c.length && !r, c = o.q.findIndex(u => u.me);
-        p && c < 0 && o.q.push({ me: 1 });
-        !p && c >= 0 && (o.q.splice(c, 1), c === 0 && (o.t = 0));
+        let a = o.x - 2.3, f = o.z + 1.15, p = Math.abs(i.x - a) < 0.85 && Math.abs(i.z - f) < 0.55 && i.c.length && !r;
         p && (this.pqr = o);
-        let l = o.q[0], h = 0;
-        if (l && (l.me || (!l.p && l.st === "q"))) {
-          o.t += e;
-          let d = l.me ? 0.7 + i.c.length * 0.07 : 1.5;
-          h = l.me ? o.t / d : 0;
-          if (o.t >= d) {
-            o.t = 0;
-            o.q.shift();
-            l.me ? this.paid() : ((l.st = "out"), l.go(...this.door), Math.hypot(o.x - i.x, o.z - i.z) < 7 && N0("coin"));
-          }
-        }
+        let st = registerStep(o, e, p, i.c.length, () => this.paid(), l => {
+          l.st = "out";
+          l.go(...this.door);
+          Math.hypot(o.x - i.x, o.z - i.z) < 7 && N0("coin");
+        });
         if (i.c.length) {
-          let u = o.q.findIndex(x => x.me), d = u < 0 ? o.q.length : u;
-          K3(a, f, 1.7, 1.1, p ? L9 : Vm, p ? Math.max(0.04, h) : 0);
-          G1.put("r" + o.i, p ? (d ? `<b>앞에 ${d}명</b>` : "<b>계산 중</b>") : `<b>계산</b><i>앞에 ${d}명</i>`, a, 0.9, f, "tb rg");
+          K3(a, f, 1.7, 1.1, p ? L9 : Vm, p ? Math.max(0.04, st.progress) : 0);
+          G1.put("r" + o.i, p ? (st.ahead ? `<b>앞에 ${st.ahead}명</b>` : "<b>계산 중</b>") : `<b>계산</b><i>앞에 ${st.ahead}명</i>`, a, 0.9, f, "tb rg");
         }
       }
       if (this.hq && !this.ex && !this.done && this.t > 18) this.ex = { x: this.door[0], z: this.door[1] - 1.2 };
@@ -4135,7 +4270,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         },
         s = this.pads.find(a => p0.won >= a.c - a.paid),
         i = this.rg.find(a => a && a.cash > 0),
-        r = this.rg.find(a => a && !a.crew && a.q.length && a.q[0].st === "q");
+        r = this.rg.find(a => a && !a.crew && customerAtCounter(a.q[0]));
       if (s) return t(s.x, s.z);
       if (i && (i.cash > 3e3 || !r)) return t(i.cx, i.cz - 0.7);
       if (r && !e.c.length) return t(r.x, r.z - 0.95);
@@ -4279,10 +4414,10 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         let f = Math.abs(i.x - a.x) < 1.1 && i.z < a.z - 0.3 && i.z > a.z - 1.75;
         if (!a.crew) {
           K3(a.x, a.z - 0.98, 2, 0.9, f ? N9 : Hm);
-          a.q.length && G1.put("rg" + a.i, f ? "<b>계산 중</b>" : "<b>계산대 비었음</b>", a.x, 1.5, a.z - 0.6, "tb nd");
+          customerAtCounter(a.q[0]) && G1.put("rg" + a.i, f ? "<b>계산 중</b>" : "<b>계산대 비었음</b>", a.x, 1.5, a.z - 0.6, "tb nd");
         }
         let p = a.q[0];
-        if (p && !p.p && p.qi === 0 && (f || a.crew)) {
+        if (p && customerAtCounter(p) && p.qi === 0 && (f || a.crew)) {
           a.t += e * (a.crew ? this.up("crew") / 100 : 1.3);
           if (a.t > 0.95) {
             a.t = 0;
@@ -5291,11 +5426,12 @@ function sg(n, e) {
   addEventListener("resize", gn);
 
   await Promise.all([
-    document.fonts.load("40px BHS", "성심당"),
-    document.fonts.load("700 20px PT", "성심당"),
-    document.fonts.load("400 20px PT", "성심당"),
-    document.fonts.load("40px BEB", "012")
+    document.fonts.load("40px BHS", "성심당 제주 항구 특산물 가게"),
+    document.fonts.load("700 20px PT", "성심당 제주 항구 특산물 가게"),
+    document.fonts.load("400 20px PT", "성심당 제주 항구 특산물 가게"),
+    document.fonts.load("40px BEB", "0123456789")
   ]);
+  await document.fonts.ready;
 
   let e = async (r, o) => {
     n.querySelector("p").textContent = r;
