@@ -1,66 +1,184 @@
-/* Stylized harbor built in the same scene and collision system as the city maps. */
-function installJejuMap() {
-  const polygon = points => points.flatMap(([x, z]) => [x * 10, z * 10]);
-  const rectangle = (left, top, right, bottom) =>
-    polygon([[left, top], [right, top], [right, bottom], [left, bottom]]);
-  const road = rectangle(-139, -27, 139, -17);
-  const grounds = rectangle(-150, -125, 150, 112);
-  const roadHole = [...road];
-  const harbor = rectangle(-148, 93, 148, 112);
+/* Built harbor district around the three configured running routes. */
+const JEJU_SHOPS = [
+  { key: "jejuMarket", x: -158, z: -263, accent: "#bd6337", stalls: "감귤과 제주 떡" },
+  { key: "jejuGifts", x: 181, z: -153, accent: "#318379", stalls: "항구에서 만나는 제주 선물" }
+];
 
+function jejuDistrict() {
+  const digitize = points => points.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]);
+  const rect = (left, top, right, bottom) => [[left, top], [right, top], [right, bottom], [left, bottom]];
+  const polygon = (...bounds) => digitize(rect(...bounds));
+  const routes = Object.values(JEJU_REGION.legs).map(leg => leg.p);
+  const roadCenters = [-278, -160, -30, 45];
+  const roads = roadCenters.map(z => polygon(-365, z - 6, 365, z + 6));
+  const waterline = 153;
+  const crossings = [
+    [-137, -278], [217, -278], [-222, -160], [216, -160],
+    [-222, -30], [277, -30], [-222, 45], [277, 45]
+  ];
   const map = {
-    b: [-145, -120, 145, 150],
-    road: [[road]],
-    ground: [[grounds, roadHole]],
+    b: [-365, -395, 365, 205],
+    road: roads.map(road => [road]),
+    ground: [[polygon(-375, -405, 375, waterline), ...roads]],
     ped: [],
-    plaza: [[rectangle(-16, 67, 18, 112)], [rectangle(-106, -16, -65, 15)], [rectangle(53, -71, 99, -49)]],
-    grass: [
-      [rectangle(-139, -112, 137, -79)], [rectangle(-126, 9, -105, 80)],
-      [rectangle(-23, 62, -8, 79)], [rectangle(9, 53, 26, 80)]
-    ],
-    water: [[rectangle(-370, 112, 370, 360)]],
+    plaza: [[polygon(-40, 110, 39, waterline)]],
+    grass: [[polygon(-52, 67, -29, 83)], [polygon(9, 75, 31, 106)], [polygon(38, 111, 79, 128)]],
+    water: [[polygon(-550, waterline, 550, 470)]],
     bed: [],
-    void: [[rectangle(-150, 112, 150, 151)]],
+    void: [[polygon(-375, waterline, 375, 215)]],
     white: [],
-    yellow: [polygon([[-139, -22], [139, -22]])],
-    zebra: [[-84, -22, 0, 1, 4.8, 9.2], [85, -22, 0, 1, 4.8, 9.2]],
-    lamps: [
-      [-18, 85, 1, 0], [-67, 44, 0, 1], [-99, 3, 1, 0],
-      [-67, -65, 0, 1], [3, -64, 0, 1], [85, -70, -1, 0],
-      [91, 17, -1, 0], [61, 69, 0, 1], [20, 77, 0, 1]
-    ],
-    trees: [[-44, 49, 4], [-54, 61, 4], [-108, 19, 5], [-109, -46, 5], [-60, -68, 5], [-36, -67, 4], [14, -69, 4], [35, -70, 5], [96, -47, 4], [105, 14, 4], [100, 58, 5], [26, 68, 4]],
-    lanes: [{ p: [-1390, -195, 1390, -195] }, { p: [1390, -245, -1390, -245] }],
-    names: [
-      { n: "항구 돌담길", e: "Harbor Walk", w: 5, p: polygon([[0, 92], [-10, 64], [-29, 51], [-70, 46], [-86, 30], [-84, -12]]) },
-      { n: "바람시장 골목", e: "Market Lane", w: 5, p: polygon([[-84, -12], [-84, -36], [-62, -55], [70, -56]]) },
-      { n: "해안 산책로", e: "Coastal Walk", w: 5, p: polygon([[73, -62], [86, -40], [86, 38], [61, 67], [15, 84], [0, 101]]) }
-    ],
+    yellow: roadCenters.map(z => digitize([[-365, z], [365, z]])),
+    zebra: crossings.map(([x, z], index) => [x, z, 0, 1, 7, 12, index, 1]),
+    junc: crossings,
+    lamps: [[-10, 125, 1, 0], [12, 116, -1, 0]],
+    trees: [[-20, 111], [-25, 83], [20, 89], [48, 106]],
+    lanes: roadCenters.flatMap(z => [
+      { p: digitize([[-365, z + 3], [365, z + 3]]) },
+      { p: digitize([[365, z - 3], [-365, z - 3]]) }
+    ]),
+    names: [],
     blds: [],
-    junc: [],
     ax: [1, 0],
-    sites: {
-      jejuMarket: [-103, -47, -89, -47, -89, -37, -103, -37],
-      jejuGifts: [66, -83, 80, -83, 80, -73, 66, -73],
-      harbor: [-12, 122, 26, 122, 26, 136, -12, 136]
-    }
+    pedestrianCapacity: [56, 86, 140],
+    sites: Object.fromEntries([
+      ...JEJU_SHOPS.map(({ key, x, z }) => [key, rect(x - 11, z - 7, x + 11, z + 7).flat()]),
+      ["harbor", rect(-22, 159, 25, 177).flat()]
+    ])
   };
-  map.plaza.push([harbor]);
 
+  const pathNames = [
+    ["항구 돌담길", "시장 서쪽 거리", "Harbor Walk"],
+    ["시장 골목", "마을 중심로", "Market Street"],
+    ["선물가게 거리", "해안 산책로", "Coastal Walk"]
+  ];
+  const segments = [];
+  const crossRoad = z => roadCenters.some(center => Math.abs(z - center) < 6.01);
+
+  routes.forEach((route, index) => {
+    let distance = 0;
+    let nextLamp = 24;
+    for (let point = 1; point < route.length; point++) {
+      const [x, z] = route[point - 1], [endX, endZ] = route[point];
+      const dx = endX - x, dz = endZ - z, length = Math.hypot(dx, dz);
+      const normalX = -dz / length, normalZ = dx / length;
+      segments.push({ x, z, dx, dz, length });
+      if (length > 17) {
+        const pieces = Math.ceil(length / 85);
+        for (let part = 0; part < pieces; part++) {
+          const p = part / pieces, q = (part + 1) / pieces;
+          const label = pathNames[index][distance > 210 ? 1 : 0];
+          map.names.push({
+            n: label, e: pathNames[index][2], w: 4.5,
+            p: [x + dx * p, z + dz * p, x + dx * q, z + dz * q]
+          });
+        }
+      }
+      const cuts = [0, 1];
+      if (dz) {
+        for (const center of roadCenters) {
+          for (const edge of [center - 6, center + 6]) {
+            const at = (edge - z) / dz;
+            if (at > 0 && at < 1) cuts.push(at);
+          }
+        }
+      }
+      cuts.sort((a, b) => a - b);
+      const inset = 4.8;
+      for (let cut = 1; cut < cuts.length; cut++) {
+        const a = cuts[cut - 1], b = cuts[cut];
+        if (crossRoad(z + dz * (a + b) / 2)) continue;
+        if (index === 0 && point === 1 || index === 2 && point === route.length - 1) continue;
+        const cap = offset => [x + dx * offset, z + dz * offset];
+        const [fromX, fromZ] = cap(a), [toX, toZ] = cap(b);
+        map.ped.push([digitize([
+          [fromX + normalX * inset, fromZ + normalZ * inset],
+          [toX + normalX * inset, toZ + normalZ * inset],
+          [toX - normalX * inset, toZ - normalZ * inset],
+          [fromX - normalX * inset, fromZ - normalZ * inset]
+        ])]);
+      }
+      while (nextLamp < distance + length) {
+        const along = (nextLamp - distance) / length;
+        const side = Math.round(nextLamp / 32) % 2 ? 1 : -1;
+        const lampX = x + dx * along + normalX * side * 7.2;
+        const lampZ = z + dz * along + normalZ * side * 7.2;
+        if (!crossRoad(lampZ)) {
+          map.lamps.push([lampX, lampZ, -normalX * side, -normalZ * side]);
+          const treeZ = lampZ + dz / length * 6 + normalZ * side * 2;
+          if (!crossRoad(treeZ)) map.trees.push([lampX + dx / length * 6 + normalX * side * 2, treeZ]);
+        }
+        nextLamp += 32;
+      }
+      distance += length;
+    }
+  });
+
+  // Footprints respect the walking corridors and turn plazas.
+  const fromPath = (x, z) => Math.min(...segments.map(segment => {
+    const { x: sx, z: sz, dx, dz, length } = segment;
+    const along = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / (length * length)));
+    return Math.hypot(x - sx - dx * along, z - sz - dz * along);
+  }));
+  for (let row = 0, z = -377; z < 87; z += 26, row++) {
+    for (let column = 0, x = -327; x <= 330; x += 26, column++) {
+      const lot = row * 31 + column;
+      if (lot % 9 === 4) continue;
+      const cx = x + (lot % 5 - 2) * 0.85;
+      const cz = z + (lot % 7 - 3) * 0.65;
+      const width = 12 + lot % 8, depth = 12 + lot % 6;
+      const distance = fromPath(cx, cz);
+      if (distance < 11 + Math.hypot(width, depth) / 2 || distance > 79) continue;
+      if (roadCenters.some(road => Math.abs(cz - road) < 10 + depth / 2)) continue;
+      if (JEJU_SHOPS.some(shop => Math.abs(cx - shop.x) < 27 && Math.abs(cz - shop.z) < 23)) continue;
+      if (Math.abs(cx) < 72 && cz > 62) continue;
+      const floors = 1 + (lot % 9 < 4 ? 0 : lot % 4);
+      map.blds.push({
+        p: polygon(cx - width / 2, cz - depth / 2, cx + width / 2, cz + depth / 2),
+        f: floors,
+        s: (lot * 2153 + 1999) % 65536,
+        e: [1, 0, 0, 0, 1, 0, 0, 0]
+      });
+    }
+  }
+
+  return map;
+}
+
+function installJejuMap() {
   const group = new b2();
   group.visible = false;
   Dn.add(group);
   cd[JEJU_ZONE] = {
-    i: JEJU_ZONE, m: map, g: group, hash: new Map(), circ: new Map(),
+    i: JEJU_ZONE, m: jejuDistrict(), g: group, hash: new Map(), circ: new Map(),
     sig: [], glow: [], xt: [], ch: new Map(), lamp: null,
     decorate: buildJejuLandmarks
   };
 }
 
+function jejuFerry() {
+  const vessel = new A0()
+    .set("#e9f4ee", { r: 0.48 }).rbox(0, -0.2, 0, 43, 5.6, 14, 2.2)
+    .set("#287d81", { r: 0.43 }).rbox(0, 1.65, 0, 43.1, 0.75, 14.1, 0.36)
+    .set("#fff5df", { r: 0.62 }).rbox(-1, 4.15, 0, 28, 4.7, 10.5, 0.7)
+    .set("#3d6468", { r: 0.46 }).rbox(-5, 7.15, 0, 16, 2.1, 7.6, 0.45)
+    .set("#f5bb5e", { r: 0.7 }).box(0, 9.2, 0, 1.8, 2.6, 2.1);
+  for (const side of [-1, 1]) {
+    for (let x = -12; x <= 11; x += 3) {
+      vessel.set("#6d9398", { r: 0.34 }).rbox(x, 4.55, side * 5.28, 1.7, 0.95, 0.16, 0.18);
+    }
+    vessel.set("#85a9a6", { r: 0.4 }).box(0, 2.8, side * 6.88, 40, 0.1, 0.1);
+    for (let x = -18; x <= 18; x += 3) vessel.box(x, 2.46, side * 6.88, 0.11, 0.7, 0.11);
+    for (const x of [-11, 11]) {
+      vessel.set("#ef7832", { r: 0.65 }).add(new A2(0.55, 0.13, 7, 14), y1(x, 3.36, side * 5.45));
+    }
+  }
+  return vessel.build();
+}
+
 function buildJejuLandmarks() {
   const stone = new A0();
   const stoneColors = ["#444545", "#56564f", "#707064", "#83817a"];
-  for (const [left, right, z] of [[-72, -33, 55], [-69, 58, -69], [30, 67, 87], [-118, -99, -12], [-23, -8, 77], [9, 26, 77]]) {
+  for (const [left, right, z] of [[-171, -54, 95], [-23, -8, 112], [9, 26, 112], [44, 82, 113], [145, 230, 116], [-120, 160, -333]]) {
     for (let x = left; x <= right; x += 1.5) {
       for (let row = 0; row < 2; row++) {
         const index = Math.abs(Math.round(x * 2 + z + row)) % stoneColors.length;
@@ -73,7 +191,7 @@ function buildJejuLandmarks() {
   x1.add(stone.mesh());
 
   const grove = new A0();
-  for (const [x, z] of [[-18, 72], [-12, 68], [13, 72], [19, 67], [23, 60]]) {
+  for (const [x, z] of [[-18, 105], [-22, 96], [13, 98], [19, 91], [25, 85], [-88, 109], [-101, 110]]) {
     grove.set("#77543b", { r: 0.9 }).cyl(x, 0.92, z, 0.11, 0.19, 1.85, 8)
       .set("#476b43", { r: 0.86 }).ball(x, 2.15, z, 1.5, 1.15, 1.54, 12);
     for (let index = 0; index < 7; index++) {
@@ -85,40 +203,44 @@ function buildJejuLandmarks() {
   }
   x1.add(grove.mesh());
 
-  for (const [key, x, z, accent] of [
-    ["jejuMarket", -96, -42, "#ca713d"],
-    ["jejuGifts", 73, -78, "#388d83"]
-  ]) {
-    const shop = h3[key];
+  for (const { key, x, z, accent, stalls } of JEJU_SHOPS) {
     const building = new A0()
-      .set("#f5dfbb", { r: 0.82 }).rbox(x, 2.45, z, 14, 4.7, 10, 0.18)
-      .set("#525d59", { r: 0.9 }).rbox(x, 4.88, z, 15, 0.55, 11, 0.16)
-      .set("#574b41", { r: 0.75 }).box(x, 1.55, z + 5.03, 4.2, 2.8, 0.18)
+      .set("#f5dfbb", { r: 0.82 }).rbox(x, 2.7, z, 22, 5.2, 13, 0.18)
+      .set("#525d59", { r: 0.9 }).rbox(x, 5.38, z, 23, 0.55, 14, 0.16)
+      .set("#574b41", { r: 0.75 }).box(x, 1.55, z + 6.53, 5.2, 2.8, 0.18)
       .set("#89adac", { r: 0.35, me: 0.15 });
-    for (const offset of [-4.4, 4.4]) building.box(x + offset, 1.95, z + 5.04, 2.8, 1.85, 0.15);
-    for (let stripe = -6; stripe <= 6; stripe++) {
-      building.set(stripe % 2 ? accent : "#fff5db", { r: 0.75 }).box(x + stripe, 3.25, z + 5.8, 1, 0.15, 2.4);
+    for (const offset of [-7, 7]) building.box(x + offset, 1.95, z + 6.54, 5.2, 1.85, 0.15);
+    for (let stripe = -10; stripe <= 10; stripe++) {
+      building.set(stripe % 2 ? accent : "#fff5db", { r: 0.75 }).box(x + stripe, 3.25, z + 7.5, 1, 0.15, 2.6);
     }
     x1.add(building.mesh());
-    $1(x1, p1(shop.n, { w: 880, h: 180, size: 116, bg: accent, fg: "#fff9e5" }), 7, 1.34, x, 4.12, z + 5.15);
-    p4(x - 7.2, z + 5, x + 7.2, z + 5);
-    p4(x - 7.2, z - 5, x - 7.2, z + 5);
-    p4(x + 7.2, z - 5, x + 7.2, z + 5);
-    p4(x - 7.2, z - 5, x + 7.2, z - 5);
+    $1(x1, p1(h3[key].n, { w: 1024, h: 260, size: 105, y: 96, sub: stalls, sy: 212, ss: 46, bg: accent, fg: "#fff9e5" }), 10, 2.18, x, 4.48, z + 6.65);
+    const edges = [[x - 11, z - 6.5], [x + 11, z - 6.5], [x + 11, z + 6.5], [x - 11, z + 6.5]];
+    edges.forEach(([ax, az], index) => p4(ax, az, ...edges[(index + 1) % edges.length]));
   }
 
-  const ferry = new A0()
-    .set("#e9f4ee", { r: 0.48 }).rbox(7, -0.2, 129, 39, 5.6, 13.5, 2.2)
-    .set("#287d81", { r: 0.43 }).rbox(7, 1.65, 129, 39, 0.75, 13.65, 0.36)
-    .set("#fff5df", { r: 0.62 }).rbox(5, 4.15, 129, 27, 4.7, 10.5, 0.7)
-    .set("#3d6468", { r: 0.46 }).rbox(0, 7.15, 129, 16, 2.1, 7.6, 0.45)
-    .set("#f5bb5e", { r: 0.7 }).box(4, 9.2, 129, 1.8, 2.6, 2.1)
-    .set("#bfb09a", { r: 0.89 }).box(0, 0.14, 115, 5.3, 0.23, 11.6);
-  for (let x = -6; x <= 14; x += 3) {
-    ferry.set("#6d9398", { r: 0.34 }).rbox(x, 4.55, 123.67, 1.7, 0.95, 0.16, 0.18);
-  }
-  x1.add(ferry.mesh());
-  $1(x1, p1("여객선 탑승구", { w: 1000, h: 200, size: 125, bg: "#255f60", fg: "#fff8e9" }), 6.5, 1.4, 0, 2.7, 102.6, Math.PI);
+  const pier = new A0().set("#c0b297", { r: 0.9 }).box(0, 0.03, 159, 6.4, 0.24, 15.2);
+  for (const x of [-2.8, 2.8]) pier.set("#aaa397").box(x, 0.72, 159, 0.09, 0.88, 15.2);
+  x1.add(pier.mesh());
+  const vessel = new O0(jejuFerry(), k3);
+  vessel.position.set(2, 0, 173);
+  vessel.castShadow = true;
+  x1.add(vessel);
+  $1(x1, p1("여객선 탑승구", { w: 1000, h: 200, size: 125, bg: "#255f60", fg: "#fff8e9" }), 6.5, 1.4, 0, 2.7, 145.6, Math.PI);
+}
+
+function jejuShopPier(room) {
+  const edge = -room.d / 2;
+  room.G.set("#83b9b6", { r: 0.48 }).box(0, -0.78, edge - 10, 120, 0.26, 18)
+    .set("#c4b49a", { r: 0.85 }).box(0, -0.15, edge - 1.8, 49, 0.3, 3.5)
+    .set("#e8c371", { r: 0.78 }).box(0, 0.012, edge - 2.9, 49, 0.02, 0.28);
+  const vessel = new O0(jejuFerry(), k3);
+  vessel.scale.setScalar(0.72);
+  vessel.position.set(6, -0.35, edge - 8.4);
+  vessel.castShadow = true;
+  room.g.add(vessel);
+  room.train = vessel;
+  room.tr = { s: 0, on: 0 };
 }
 
 installJejuMap();

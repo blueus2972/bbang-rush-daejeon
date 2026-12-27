@@ -1,1 +1,2 @@
+const GAME_TITLE = "장터 러쉬";
 const REGIONS = [DAEJEON_REGION, JEJU_REGION];

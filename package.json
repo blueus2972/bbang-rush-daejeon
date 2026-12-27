@@ -1,7 +1,7 @@
 {
   "name": "bbang-rush-daejeon",
   "version": "2.0.0",
-  "description": "빵러쉬 대전 (업그레이드 에디션) - 성심당 빵지순례 3D 러닝 & 타이쿤 웹앱",
+  "description": "장터 러쉬 - 대전과 제주를 달려 지역 먹거리를 사고 가게를 운영하는 3D 게임",
   "private": true,
   "scripts": {
     "build": "node build.js",

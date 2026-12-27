@@ -3,8 +3,8 @@ const DAEJEON_REGION = {
   id: "daejeon",
   createLegs: daejeonLegs,
   name: "대전",
-  title: "빵러쉬",
   item: "빵",
+  stamina: "빵심",
   shopMenu: "빵 도감",
   dexTitle: "성심당 빵 도감",
   routeTitle: "빵지순례 노선",
@@ -35,27 +35,27 @@ const DAEJEON_REGION = {
   stores: {
     hq: {
       n:"성심당 본점",s:"본점",area:"은행동",only:["echo","baguette"],st:[["soboro",24],["chive",20],["echo",14],["baguette",12],["soboro",20],["baguette",14],["chive",18],["echo",12]],
-      interior: { width: 23, depth: 15, wide: true, wall: "#f3e3c3", accent: "#a8261e", crowd: 13, sign: "성심당", signSize: 190, space: 34, subtitle: "갓 구운 빵, 오늘도 줄이 깁니다" }
+      interior: { width: 23, depth: 15, wide: true, wall: "#f3e3c3", accent: "#a8261e", crowd: 13, crowdLimit: 24, sign: "성심당", signSize: 190, space: 34, subtitle: "갓 구운 빵, 오늘도 줄이 깁니다" }
     },
     lotte: {
       n:"성심당 롯데점",s:"롯데점",area:"롯데백화점 대전점 1층",only:["yaki","olive"],st:[["yaki",14],["olive",10],["soboro",16],["chive",14],["yaki",12],["olive",10]],
-      interior: { width: 20, depth: 14, wall: "#f4f1ec", accent: "#8a1f2c", crowd: 10, subtitle: "야끼소바빵은 여기에만 있습니다" }
+      interior: { width: 20, depth: 14, wall: "#f4f1ec", accent: "#8a1f2c", crowd: 10, crowdLimit: 18, subtitle: "야끼소바빵은 여기에만 있습니다" }
     },
     dcc: {
       n:"성심당 DCC점",s:"DCC점",area:"대전컨벤션센터 1층",only:["matcha","melon","roll","siru"],st:[["matcha",14],["melon",14],["siru",4],["soboro",14],["melon",12],["matcha",12],["roll",6],["chive",12]],
-      interior: { width: 23, depth: 15, wide: true, wall: "#e3ecdf", accent: "#3f6b32", crowd: 11, extraPlants: true, subtitle: "말차순크림빵과 초코메론빵은 여기에만 있습니다" }
+      interior: { width: 23, depth: 15, wide: true, wall: "#e3ecdf", accent: "#3f6b32", crowd: 11, crowdLimit: 20, extraPlants: true, subtitle: "말차순크림빵과 초코메론빵은 여기에만 있습니다" }
     },
     stn: {
       n:"성심당 대전역점",s:"대전역점",area:"대전역 2층",only:["gift"],st:[["gift",5],["soboro",10],["chive",8],["soboro",8],["gift",4],["chive",6]],
-      interior: { width: 17, depth: 11.5, wall: "#eef1f2", crowd: 5, station: true }
+      interior: { width: 17, depth: 11.5, wall: "#eef1f2", crowd: 5, crowdLimit: 9, station: true }
     },
     sdj: {
       n:"성심당 서대전역점",s:"서대전역점",area:"가상 지점 \xB7 실제로는 없습니다",only:["noodle","honam"],fic:1,st:[["noodle",14],["honam",12],["soboro",16],["chive",12],["honam",10],["noodle",12]],
-      interior: { width: 20, depth: 14, wall: "#efe6d6", accent: "#2a5f9e", crowd: 9, subtitle: "가상 지점 · 가락국수빵은 상상 속에만 있습니다" }
+      interior: { width: 20, depth: 14, wall: "#efe6d6", accent: "#2a5f9e", crowd: 9, crowdLimit: 16, subtitle: "가상 지점 · 가락국수빵은 상상 속에만 있습니다" }
     },
     stj: {
       n:"성심당 신탄진역점",s:"신탄진역점",area:"가상 지점 \xB7 실제로는 없습니다",only:["cherry","lake"],fic:1,st:[["cherry",14],["lake",12],["soboro",14],["chive",10],["lake",10],["cherry",12],["chive",10],["soboro",12]],
-      interior: { width: 23, depth: 15, wide: true, wall: "#f8e6ea", accent: "#c25a7c", crowd: 11, subtitle: "가상 지점 · 벚꽃크림빵은 상상 속에만 있습니다" }
+      interior: { width: 23, depth: 15, wide: true, wall: "#f8e6ea", accent: "#c25a7c", crowd: 11, crowdLimit: 20, subtitle: "가상 지점 · 벚꽃크림빵은 상상 속에만 있습니다" }
     }
   },
   lore: {
@@ -109,6 +109,46 @@ const DAEJEON_REGION = {
     { id: "seed4", l: 3, n: "명란 지은", s: 310, o: -0.6, k: 1, msg: 6 },
     { id: "seed5", l: 4, n: "캐리어 준", s: 190, o: 1.1, k: 0, msg: 5 }
   ],
+  tycoon: {
+    name: "빵 타이쿤",
+    storeName: "내 빵집 · 대전역점",
+    kind: "빵집",
+    startLabel: "내 빵집 열기",
+    finalName: "전국 빵지순례 성지",
+    wall: "#efe0c2",
+    accent: "#7a2018",
+    transport: "KTX",
+    nextArrival: "다음 열차",
+    supplyHint: "오븐 앞에서 <b>갓 구운 빵</b>을 받으세요",
+    supplyUpgrade: ["오븐 화력", "굽기 {v}%"],
+    firstProduct: "soboro",
+    production: {
+      soboro: [-10, -9], chive: [-6.4, -5.2], echo: [-2.8, -1.4],
+      baguette: [0.8, 2.4], roll: [6.6, 6.7, "cold"], siru: [10.2, 10.3, "cold"]
+    },
+    wingRequired: ["roll", "siru", "run3"],
+    facilities: [
+      ["cash1", "계산 직원", 12e3, -10.7, 1.7],
+      ["chive", "부추빵 오븐", 26e3],
+      ["run1", "진열 직원", 48e3, -10.6, -3.6],
+      ["echo", "메아리 오븐", 9e4],
+      ["reg2", "계산대 하나 더", 15e4, -0.6, 4.4],
+      ["baguette", "명란바게트 오븐", 24e4],
+      ["run2", "진열 직원 둘째", 33e4, -4.6, -3.6],
+      ["wing", "케이크관 확장", 52e4, 2.9, 1.6],
+      ["roll", "순수롤 작업대", 7e5],
+      ["run3", "진열 직원 셋째", 95e4, 4.6, -3.6],
+      ["siru", "딸기시루 작업대", 14e5],
+      ["gold", "빵지순례 성지 간판", 3e6, 2.9, 3.4]
+    ],
+    ranks: [
+      [0, "새내기 빵집"],
+      [1e5, "대전역 명물"],
+      [6e5, "은행동 소문난 집"],
+      [25e5, "대전 대표 빵집"],
+      [8e6, "전국 빵지순례 성지"]
+    ]
+  },
   courses: {
     main: {
       mapPaths: ["M150 0 C128 60 118 74 132 112 S172 190 150 206", "M0 40 C60 44 100 40 140 46 S250 20 360 24"],

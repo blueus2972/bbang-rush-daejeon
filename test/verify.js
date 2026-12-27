@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const pubDir = path.join(__dirname, '..', 'public');
 const requiredFiles = [
   'index.html', 'app.js', 'css/fonts.css', 'css/style.css',
-  'assets/favicon.svg', 'assets/daejeon-bakery.webp', 'assets/jeju-market.webp'
+  'assets/jangteo-icon.png', 'assets/daejeon-bakery.webp', 'assets/jeju-market.webp'
 ];
 
 for (const f of requiredFiles) {
@@ -53,7 +53,7 @@ console.log(`PASS: css/style.css balanced (${opens} rule blocks)`);
 
 // 4. Verify index.html references
 const html = fs.readFileSync(path.join(pubDir, 'index.html'), 'utf8');
-for (const ref of ['./css/fonts.css', './css/style.css', './app.js', './assets/favicon.svg']) {
+for (const ref of ['./css/fonts.css', './css/style.css', './app.js', './assets/jangteo-icon.png']) {
   if (!html.includes(ref)) throw new Error(`index.html missing reference: ${ref}`);
 }
 console.log('PASS: index.html references verified');
@@ -92,6 +92,7 @@ for (const region of regions) {
   }
   for (const store of Object.values(region.stores)) {
     assert.ok(store.interior.width > 0 && store.interior.depth > 0, store.n);
+    assert.ok(store.interior.crowdLimit >= store.interior.crowd, store.n);
     assert.ok(store.st.length >= 2 && store.st.length % 2 === 0, store.n);
     for (const [key] of store.st) assert.ok(region.products[key], `${store.n}: ${key}`);
   }
@@ -108,6 +109,29 @@ for (const region of regions) {
   for (const stop of region.stops.filter(stop => !stop.mode)) {
     assert.ok(region.courses[stop.course]?.steps[stop.step], `Invalid starting point: ${stop.n}`);
   }
+  const shop = region.tycoon;
+  assert.ok(shop.production[shop.firstProduct], `Missing starting product: ${region.id}`);
+  assert.ok(region.stops.some(stop => stop.mode === 'tycoon'), `Missing shop entry: ${region.id}`);
+  for (const key of Object.keys(shop.production)) {
+    assert.ok(region.products[key]?.bake > 0, `Missing preparation time: ${key}`);
+  }
+  for (const [key, , price, x, z] of shop.facilities) {
+    assert.ok(price > 0 && (shop.production[key] || (Number.isFinite(x) && Number.isFinite(z))), `Invalid facility: ${key}`);
+  }
 }
-console.log('PASS: regional orders, stores, entry points and save keys');
+console.log('PASS: regional orders, stores, management facilities and save keys');
+
+const jejuMap = fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', 'jeju-map.js'), 'utf8');
+const district = vm.runInNewContext(regionSource + '\n' + jejuMap.split('function installJejuMap()')[0] + '\njejuDistrict();');
+assert.ok(district.blds.length >= 100, 'Jeju streets should have buildings along the routes');
+for (const street of district.names) {
+  for (let index = 0; index < street.p.length; index += 2) {
+    const [x, z] = street.p.slice(index, index + 2);
+    assert.ok(
+      x >= district.b[0] && x <= district.b[2] && z >= district.b[1] && z <= district.b[3],
+      `Walkers must stay on the map: ${street.n}`
+    );
+  }
+}
+console.log('PASS: Jeju buildings and pedestrian routes');
 console.log('ALL VERIFICATION CHECKS PASSED!');

@@ -1,5 +1,5 @@
 /* =========================================================
-   빵러쉬 대전 · Upgraded Game Logic & UI (src/game.js)
+   장터 러쉬 · Game logic and interface
    ========================================================= */
 
 var e9,
@@ -684,7 +684,8 @@ var ca = n => n.includes("스카이") || n.includes("엑스포다리"),
         i && (this.L = []);
       }
       let r = i ? 400 : 3;
-      for (; this.L.length < (R2 === 4 ? this.n * 0.55 : this.n) && r-- > 0; ) {
+      const capacity = f0.pedestrianCapacity?.[U1.tier] ?? (R2 === 4 ? this.n * 0.55 : this.n);
+      for (; this.L.length < capacity && r-- > 0; ) {
         let o = this.spawn(t, i);
         o && this.L.push(o);
       }
@@ -2109,9 +2110,9 @@ var w9 = class {
     this.rank = 6;
     this.topv = 9;
     this.rv = this.L.race
-      ? Um.map((i, r) => ({
+      ? (activeRegion.racers ?? Um).map((i, r) => ({
           n: i[0],
-          L: { ...L4(i[1], i[2], ["#17130f", "#3d2817", "#1d1a18", "#5b3a20", "#2a1d14"][r], ["#f0c23a", "#fff", "#c8352c", "#2f6db3", "#30343a"][r], i[3], 0.97 + r * 0.015, r * 0.17) },
+          L: L4(i[1], i[2], ["#17130f", "#3d2817", "#1d1a18", "#5b3a20", "#2a1d14"][r], ["#f0c23a", "#fff", "#c8352c", "#2f6db3", "#30343a"][r], i[3] ?? Um[r][3], 0.97 + r * 0.015, r * 0.17),
           s: 3 + (r % 3) * 1.6,
           o: -3 + r * 1.55,
           v: 0,
@@ -2197,7 +2198,7 @@ var w9 = class {
     let i = r0(
       "div",
       "br",
-      '<div class="spd"><b>0</b><i>km/h</i></div><div class="stm"><i></i></div><small>빵심</small><div class="bst"><span>부스터</span><s></s><kbd>E</kbd></div>',
+      `<div class="spd"><b>0</b><i>km/h</i></div><div class="stm"><i></i></div><small>${activeRegion.stamina ?? "체력"}</small><div class="bst"><span>부스터</span><s></s><kbd>E</kbd></div>`,
       T1
     );
     this.uBr = i;
@@ -2465,7 +2466,7 @@ var w9 = class {
             if (!this.leapt) {
               this.leapt = 1;
               this.st = Math.min(100, this.st + 12);
-              F1("뛰어넘기! 빵심 +12", "good", 900);
+              F1(`뛰어넘기! ${activeRegion.stamina ?? "체력"} +12`, "good", 900);
             }
             continue;
           }
@@ -2482,7 +2483,7 @@ var w9 = class {
             this.hits++;
             this.combo = 0;
             this.comboTimer = 0;
-            Math.random() < 0.6 && F1(["죄송합니다!", "앗, 지나갈게요!", "빵이 급해서요!"][Math.floor(Math.random() * 3)], "", 900);
+            Math.random() < 0.6 && F1(["죄송합니다!", "앗, 지나갈게요!", "출발 시간이 얼마 안 남았어요!"][Math.floor(Math.random() * 3)], "", 900);
           }
         }
       }
@@ -2503,7 +2504,7 @@ var w9 = class {
           const bonus = this.combo * 100;
           this.comboBonus += bonus;
           this.st = Math.min(100, this.st + 15);
-          F1(`🔥 ${this.combo} 콤보! 빵심 +15 · 보너스 +${K1(bonus)}`, "hot", 1400);
+          F1(`🔥 ${this.combo} 콤보! ${activeRegion.stamina ?? "체력"} +15 · 보너스 +${K1(bonus)}`, "hot", 1400);
         }
         if (++this.bc >= 8) {
           this.bc = 0;
@@ -2655,7 +2656,8 @@ var w9 = class {
       this.done += e;
       if (this.done > 1.7 && !this.sent) {
         this.sent = 1;
-        this.o.end({ time: this.tm, rank: this.rank, coins: this.coins, ok: this.ok, hits: this.hits, comboBonus: this.comboBonus, maxCombo: this.maxCombo });
+        const travelers = activeRegion.racers ? this.rv.map(({ n, L }) => ({ name: n, look: L })) : [];
+        this.o.end({ time: this.tm, rank: this.rank, coins: this.coins, ok: this.ok, hits: this.hits, comboBonus: this.comboBonus, maxCombo: this.maxCombo, travelers });
       }
     } else if (this.tm <= 0 && !this.sent) {
       this.sent = 1;
@@ -2821,7 +2823,7 @@ var w9 = class {
     if (this.t > 11 && this.tip) {
       this.tip.remove();
       this.tip = null;
-      F1(this.ld ? "금빛 <b>빵 냄새 길</b>을 따라가면 빵심이 빨리 찹니다" : "쿠폰을 연속으로 먹으면 <b>콤보 보너스</b>가 쌓입니다", "", 3200);
+      F1(this.ld ? `금빛 <b>안내선</b>을 따라가면 ${activeRegion.stamina ?? "체력"}이 빨리 찹니다` : "쿠폰을 연속으로 먹으면 <b>콤보 보너스</b>가 쌓입니다", "", 3200);
     }
   }
   dispose() {
@@ -3153,6 +3155,8 @@ var l5 = (n, e, t, s) => {
   },
   J3 = { soboro: 24, chive: 24, echo: 18, baguette: 16, roll: 12, siru: 8, yaki: 20, olive: 20, matcha: 24, melon: 24, gift: 16, noodle: 24, honam: 24, cherry: 24, lake: 20 };
 
+const stockLimit = key => J3[key] ?? 24;
+
 function j3(n, e, t, s = 1) {
   n.set("#d8c9ae", { r: 0.8 }).cyl(e, 0.3 * s, t, 0.2 * s, 0.28 * s, 0.6 * s, 14);
   I1(Math.round(e * 13 + t * 7) + 99);
@@ -3406,7 +3410,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       d4("in");
       D9();
       for (let t = 0; t < this.B.interior.crowd; t++) {
-        let s = this.spawn(), i = M1(this.tb);
+        let s = this.spawn(e.travelers?.[t]), i = M1(this.tb);
         s.x = i.x + x0(-1, 1);
         s.z = i.z + 1.15 + x0(0, 0.3);
         s.p = null;
@@ -3503,8 +3507,11 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       this.id = 0;
       this.fr = 6;
     }
-    spawn() {
-      let e = new ue(this.r, this.door[0] + x0(-0.6, 0.6), this.door[1], $e(700 + this.id++ * 3, {}), 2.1);
+    spawn(traveler) {
+      const id = this.id++;
+      let e = new ue(this.r, this.door[0] + x0(-0.6, 0.6), this.door[1], traveler ? { ...traveler.look } : $e(700 + id * 3), 2.1);
+      e.id = id;
+      e.traveler = traveler?.name;
       e.L.fl &= ~_1.pack;
       e.st = "pick";
       e.want = 1 + (Math.random() < 0.5);
@@ -3564,7 +3571,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
           })
           .join("");
       const pct = t > 0 ? Math.min(1, s / t) : 1;
-      this.uL.innerHTML = `<h3>여기서 살 ${activeRegion.item}<span class="badge-mini">${s}/${t}</span></h3><div class="slip-prog"><i style="transform:scaleX(${pct})"></i></div><ul>${i || `<li>필요한 ${activeRegion.item}이 없습니다</li>`}</ul>${o ? `<div class="oth">다음 지점${o}</div>` : ""}<p>${this.me.c.length ? "쟁반에 " + this.me.c.length + "개 · <em>계산해야 내 빵</em>" : s >= t ? "이곳의 주문을 다 채웠어요!" : `${activeRegion.item}${eulReul(activeRegion.item)} 골라 주세요`}</p>`;
+      this.uL.innerHTML = `<h3>여기서 살 ${activeRegion.item}<span class="badge-mini">${s}/${t}</span></h3><div class="slip-prog"><i style="transform:scaleX(${pct})"></i></div><ul>${i || `<li>필요한 ${activeRegion.item}이 없습니다</li>`}</ul>${o ? `<div class="oth">다음 지점${o}</div>` : ""}<p>${this.me.c.length ? "쟁반에 " + this.me.c.length + "개 · <em>계산하면 구매 완료</em>" : s >= t ? "이곳의 주문을 다 채웠어요!" : `${activeRegion.item}${eulReul(activeRegion.item)} 골라 주세요`}</p>`;
       this.hv = s;
       this.tot = t;
     }
@@ -3614,7 +3621,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       i.gt = (i.gt || 0) - e;
       for (let o of this.tb) {
         o.pop = Math.max(0, (o.pop || 0) - e * 3);
-        let a = Math.min(o.n, J3[o.k] ?? 24);
+        let a = Math.min(o.n, stockLimit(o.k));
         for (let d = 0; d < a; d++) {
           let [x, g, m] = l5(o.x, o.z, d, o.k);
           s.b[o.k].put(x, g + (o.pop ? Math.sin(o.pop * 3.14) * 0.12 : 0), m, o.k === "baguette" ? 0.12 : d * 1.7 * (o.k === "siru" || o.k === "roll" ? 0 : 1), k4(o.k) * 0.92);
@@ -3644,11 +3651,14 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
           o.pop = 1;
           N0("bell");
           this.pf.add(o.x, 1.3, o.z, 14);
-          F1(`갓 나온 <b>${S1[o.k].n}</b>!`, "hot");
+          F1(`재입고 · <b>${S1[o.k].n}</b>`, "hot");
         }
       }
       this.sp = (this.sp || 2) - e;
-      this.sp < 0 && ((this.sp = this.hq ? x0(1.2, 2.6) : x0(3, 6)), this.npc.length < { hq: 24, lotte: 18, dcc: 20, stn: 9, sdj: 16, stj: 20 }[this.br] && this.spawn());
+      if (this.sp < 0) {
+        this.sp = this.hq ? x0(1.2, 2.6) : x0(3, 6);
+        if (this.npc.length < this.B.interior.crowdLimit) this.spawn();
+      }
       this.npc = this.npc.filter(o => {
         let a = o.step(e);
         if (o.st === "walk" && a) o.st = "pick";
@@ -3656,6 +3666,10 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
           if (((o.t -= e), o.t < 0)) {
             o.t = x0(0.5, 1.1);
             let h = this.list[o.tb.k] && o.tb.n <= (o.tb.k === "siru" ? 1 : 0);
+            if (activeRegion.racers && this.need(o.tb.k) > 0) {
+              const available = this.tb.reduce((stock, table) => stock + (table.k === o.tb.k ? table.n : 0), 0);
+              h ||= available <= this.need(o.tb.k);
+            }
             if (o.tb.n > 0 && o.nb > 0 && !h) { o.tb.n--; o.nb--; o.c.push(o.tb.k); }
             else if (--o.want > 0) this.next(o);
             else if (o.c.length) {
@@ -3675,6 +3689,9 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
         }
         o.bp = (o.bp || 0) - e;
         let l = o.c.length && o.st !== "out";
+        if (o.traveler && o.st !== "out" && Math.hypot(f, p) < 7) {
+          G1.put("traveler" + o.id, `<b>${o.traveler}</b>`, o.x, 2.1, o.z, "tb");
+        }
         o.draw(l ? 1 : 0, o.st === "out" && o.c.length ? _1.bag : 0);
         l && c5(o.x, o.z, o.ry, o.c.slice(0, 6), 0, 0);
         return !0;
@@ -3795,43 +3812,20 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
     }
   };
 
-/* ---------------- Bakery Tycoon Mode (F9) ---------------- */
+/* ---------------- Store Management Mode (F9) ---------------- */
 var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8"),
-  Wm = { soboro: -10, chive: -6.4, echo: -2.8, baguette: 0.8, roll: 6.6, siru: 10.2 },
-  qa = { soboro: -9, chive: -5.2, echo: -1.4, baguette: 2.4, roll: 6.7, siru: 10.3 },
   t3 = -6.7, h5 = -1,
-  $a = [
-    ["cash1", "계산 직원", 12e3, -10.7, 1.7],
-    ["chive", "부추빵 오븐", 26e3],
-    ["run1", "진열 직원", 48e3, -10.6, -3.6],
-    ["echo", "메아리 오븐", 9e4],
-    ["reg2", "계산대 하나 더", 15e4, -0.6, 4.4],
-    ["baguette", "명란바게트 오븐", 24e4],
-    ["run2", "진열 직원 둘째", 33e4, -4.6, -3.6],
-    ["wing", "케이크관 확장", 52e4, 2.9, 1.6],
-    ["roll", "순수롤 작업대", 7e5],
-    ["run3", "진열 직원 셋째", 95e4, 4.6, -3.6],
-    ["siru", "딸기시루 작업대", 14e5],
-    ["gold", "빵지순례 성지 간판", 3e6, 2.9, 3.4]
-  ],
-  hi = [
-    ["cap", "들 수 있는 빵", "한 번에 {v}개", 9e3, n => 6 + n * 2],
-    ["spd", "발걸음", "속도 {v}%", 12e3, n => 100 + n * 7],
-    ["oven", "오븐 화력", "굽기 {v}%", 2e4, n => 100 + n * 18],
-    ["crew", "직원 교육", "직원 속도 {v}%", 26e3, n => 100 + n * 12],
-    ["price", "빵값 올리기", "한 개 값 {v}%", 3e4, n => 100 + n * 12]
-  ],
-  ui = [
-    [0, "새내기 빵집"],
-    [1e5, "대전역 명물"],
-    [6e5, "은행동 소문난 집"],
-    [25e5, "대전 대표 빵집"],
-    [8e6, "전국 빵지순례 성지"]
-  ],
   F9 = class {
-    constructor(e) {
-      this.o = e;
-      let t = (this.s = p0.ty ||= { un: ["soboro"], lv: {}, tot: 0, st: {}, day: 0 });
+    constructor(spec) {
+      this.spec = spec;
+      this.upgrades = [
+        ["cap", `들 수 있는 ${activeRegion.item}`, "한 번에 {v}개", 9e3, level => 6 + level * 2],
+        ["spd", "발걸음", "속도 {v}%", 12e3, level => 100 + level * 7],
+        ["oven", ...spec.supplyUpgrade, 2e4, level => 100 + level * 18],
+        ["crew", "직원 교육", "직원 속도 {v}%", 26e3, level => 100 + level * 12],
+        ["price", `${activeRegion.item} 가격 올리기`, "한 개 값 {v}%", 3e4, level => 100 + level * 12]
+      ];
+      let t = (this.s = p0.ty ||= { un: [spec.firstProduct], lv: {}, tot: 0, st: {}, day: 0 });
       this.P = z4();
       this.fly = new a5();
       this.pf = new f5();
@@ -3865,16 +3859,17 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
     }
     has(e) { return this.s.un.includes(e); }
     lv(e) { return this.s.lv[e] || 0; }
-    up(e) { return hi.find(t => t[0] === e)[4](this.lv(e)); }
+    up(e) { return this.upgrades.find(t => t[0] === e)[4](this.lv(e)); }
     rate() {
-      return ((l4.filter(e => this.has(e)).reduce((e, t) => e + S1[t].p / S1[t].bake, 0) * this.up("oven")) / 100) * (this.up("price") / 100) * 0.55;
+      return ((Object.keys(this.spec.production).filter(e => this.has(e)).reduce((e, t) => e + S1[t].p / S1[t].bake, 0) * this.up("oven")) / 100) * (this.up("price") / 100) * 0.55;
     }
     build() {
-      let e = (this.r = new o5(24, 16, { h: 2.1, wall: "#efe0c2" })), t = e.G;
-      R9(e);
+      let e = (this.r = new o5(24, 16, { h: 2.1, wall: this.spec.wall })), t = e.G;
+      if (this.spec.transport === "여객선") jejuShopPier(e);
+      else R9(e);
       I1(12);
-      e.sign(p1(this.has("gold") ? "전국 빵지순례 성지" : "내 빵집 · 대전역점", { w: 1600, h: 220, size: 140, fg: "#fff0cf", bg: this.has("gold") ? "#8a6a1e" : "#7a2018" }), 5.4, 0.74, -4.6, 1.6, -7.93);
-      t.set("#a8261e", { r: 0.95 }).box(2.9, 0.012, 7, 2.8, 0.02, 1.5);
+      e.sign(p1(this.has("gold") ? this.spec.finalName : this.spec.storeName, { w: 1600, h: 220, size: 140, fg: "#fff0cf", bg: this.has("gold") ? "#8a6a1e" : this.spec.accent }), 5.4, 0.74, -4.6, 1.6, -7.93);
+      t.set(this.spec.accent, { r: 0.95 }).box(2.9, 0.012, 7, 2.8, 0.02, 1.5);
       j3(t, -11.4, 7.2);
       j3(t, 11.3, 7.2);
       j3(t, 5, 7.3, 0.9);
@@ -3917,10 +3912,18 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
     }
     make(e, t) {
       let s = this.r, i = S1[e];
-      if (i) {
-        let r = Wm[e], o = e === "roll" || e === "siru";
+      const station = this.spec.production[e];
+      if (station) {
+        const [r, a, type] = station;
         this.piece(f => {
-          if (o) {
+          if (this.spec.transport === "여객선") {
+            f.set("#f5e2bd", { r: 0.72 }).rbox(r, 0.82, t3 - 0.28, 2.38, 1.62, 1.34, 0.11);
+            f.set(this.spec.accent, { r: 0.65 }).box(r, 1.56, t3 + 0.25, 2.34, 0.16, 0.54);
+            for (const offset of [-0.76, 0, 0.76]) {
+              f.set("#ad7746", { r: 0.86 }).rbox(r + offset, 1.74, t3 + 0.03, 0.61, 0.33, 0.6, 0.06);
+              f.set(i.c, { r: 0.64 }).rbox(r + offset, 1.91, t3 + 0.03, 0.53, 0.09, 0.51, 0.065);
+            }
+          } else if (type === "cold") {
             f.set("#eef1f2", { r: 0.25, me: 0.5 }).rbox(r, 0.85, t3 - 0.35, 2.3, 1.7, 1.4, 0.06);
             f.set("#bfe4f5", { r: 0.1, e: 0.5 }).rbox(r, 1.12, t3 + 0.36, 1.9, 0.8, 0.05, 0.02);
             f.set("#c9a45a", { r: 0.3, me: 0.8 }).rbox(r + 0.98, 0.9, t3 + 0.39, 0.05, 0.8, 0.06, 0.02);
@@ -3937,7 +3940,6 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         });
         s.block(r, t3 + 0.2, 2.4, 2.7);
         this.ov[e] = { k: e, x: r, z: t3 + 1.12, n: this.s.st["o" + e] || 0, t: 0 };
-        let a = qa[e];
         this.piece(f => A9(f, a, h5, e, 2.3));
         s.block(a, h5, 2.3, 1.3);
         s.sign(p1(i.n, { w: 512, h: 150, size: 88, bg: "#fff6e2", fg: "#4a2412" }), 1.35, 0.4, a, 0.56, h5 + 0.675);
@@ -3947,7 +3949,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       e === "cash1" && this.rg[0] && !this.rg[0].crew && this.clerk(this.rg[0]);
       e === "reg2" && this.reg(-0.6, 4.4, 1);
       if (e.startsWith("run")) {
-        let r = +e[3], o = new ue(s, $a.find(a => a[0] === e)[3], -3.6, L4(["#f2b8a0", "#a8d0c0", "#b8b0e0"][r - 1], "#3a3f48", "#2a1a12", "#fbf7ee", _1.chef, 1, r * 0.27), 2.7);
+        let r = +e[3], o = new ue(s, this.spec.facilities.find(a => a[0] === e)[3], -3.6, L4(["#f2b8a0", "#a8d0c0", "#b8b0e0"][r - 1], "#3a3f48", "#2a1a12", "#fbf7ee", _1.chef, 1, r * 0.27), 2.7);
         o.st = "idle";
         this.crew.push(o);
       }
@@ -3961,26 +3963,27 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         this.piece(r => { r.set("#e8c06a", { r: 0.25, me: 0.85 }).cyl(2.9, 0.3, 3.4, 0.9, 0.7, 0.6, 24); });
         this.gold = 1;
         this.r.block(2.9, 3.4, 1.7, 1.7);
-        this.r.sign(p1("전국 빵지순례 성지", { w: 1600, h: 220, size: 140, fg: "#fff6d8", bg: "#8a6a1e" }), 5.4, 0.74, -4.6, 1.6, -7.9);
+        this.r.sign(p1(this.spec.finalName, { w: 1600, h: 220, size: 140, fg: "#fff6d8", bg: "#8a6a1e" }), 5.4, 0.74, -4.6, 1.6, -7.9);
       }
     }
     refresh() {
-      this.pads = $a
+      this.pads = this.spec.facilities
         .filter(e => !this.has(e[0]))
         .slice(0, 2)
         .map(e => {
-          let t = S1[e[0]];
-          return { id: e[0], n: e[1], c: e[2], x: t ? qa[e[0]] : e[3], z: t ? h5 : e[4], paid: this.pp[e[0]] || this.s.st["p" + e[0]] || 0 };
+          const station = this.spec.production[e[0]];
+          return { id: e[0], n: e[1], c: e[2], x: station ? station[1] : e[3], z: station ? h5 : e[4], paid: this.pp[e[0]] || this.s.st["p" + e[0]] || 0 };
         })
-        .filter(e => !(["roll", "siru", "run3"].includes(e.id) && !this.has("wing")));
+        .filter(e => !(this.spec.wingRequired.includes(e.id) && !this.has("wing")));
       this.goal();
     }
     goal() {
       if (!this.uG) return;
-      let e = this.pads[0], t = ui.filter(i => this.s.tot >= i[0]).at(-1), s = ui[ui.indexOf(t) + 1];
+      const ranks = this.spec.ranks;
+      let e = this.pads[0], t = ranks.filter(i => this.s.tot >= i[0]).at(-1), s = ranks[ranks.indexOf(t) + 1];
       const perMin = Math.round((this.rate() * 60) / 100) * 100;
       this.uG.innerHTML = `<h4>${t[1]}<small>분당 ~${K1(perMin)}</small></h4><div class="bar"><i style="transform:scaleX(${s ? Math.min(1, (this.s.tot - t[0]) / (s[0] - t[0])) : 1})"></i></div><p>${s ? "누적 매출 " + K1(this.s.tot) + " / " + K1(s[0]) : "누적 매출 " + K1(this.s.tot)}</p>${e ? `<div class="nx"><em>다음</em>${e.n}<b>${K1(e.c - e.paid)}</b></div>` : '<div class="nx"><em>완성</em>모든 시설을 열었습니다</div>'}`;
-      this.rk !== void 0 && this.rk !== t[1] && (H2(`<small>빵집 등급 상승</small>${t[1]}`, "go", 2200), N0("win"));
+      this.rk !== void 0 && this.rk !== t[1] && (H2(`<small>${this.spec.kind} 등급 상승</small>${t[1]}`, "go", 2200), N0("win"));
       this.rk = t[1];
     }
     ui() {
@@ -3990,7 +3993,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       let e = r0("div", "tr", '<div class="purse"><small>지갑</small><b></b></div>', T1);
       this.uM = e.querySelector("b");
       this.uP = e.firstChild;
-      this.uTr = r0("div", "ktxb", '<b>KTX</b><span></span><div class="bar"><i></i></div>', e);
+      this.uTr = r0("div", "ktxb", `<b>${this.spec.transport}</b><span></span><div class="bar"><i></i></div>`, e);
       this.uB = d1("upb", "업그레이드" + (je ? "" : " <kbd>U</kbd>"), T1, () => this.panel());
       Je.set("KeyU", () => { if (!d5 && modalStack.length === 0) this.panel(); });
       this.goal();
@@ -4000,7 +4003,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       this.hint();
     }
     hint() {
-      let e = ["오븐 앞에서 <b>갓 구운 빵</b>을 받으세요", "같은 이름의 <b>진열대</b> 옆에 서면 빵이 놓입니다", "손님이 줄을 서면 <b>계산대 뒤</b>에 서세요", "계산대 왼쪽 <b>돈 더미</b>를 가져가세요", "노란 칸 위에 서서 <b>계산 직원</b>을 뽑으세요"];
+      let e = [this.spec.supplyHint, `같은 이름의 <b>진열대</b> 옆에 서면 ${activeRegion.item}을 올립니다`, "손님이 줄을 서면 <b>계산대 뒤</b>에 서세요", "계산대 왼쪽 <b>돈 더미</b>를 가져가세요", "노란 칸 위에 서서 <b>계산 직원</b>을 뽑으세요"];
       if (this.tut === void 0 || this.tut >= e.length) {
         this.tip.style.display = "none";
         if (this.tut !== void 0) { this.s.tut = 1; this.tut = void 0; }
@@ -4014,7 +4017,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
     syncPanel() {
       if (!this.pn) return;
       this.pn.querySelectorAll(".row").forEach((row, idx) => {
-        const [s, , , o] = hi[idx];
+        const [s, , , o] = this.upgrades[idx];
         const f = this.lv(s), p = Math.round((o * 1.75 ** f) / 1e3) * 1e3, c = f >= 8;
         const btn = row.querySelector("button.buy");
         if (btn) btn.classList.toggle("no", c || p0.won < p);
@@ -4027,11 +4030,11 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         return;
       }
       let e = (this.pn = r0("div", "panel", "", T1));
-      let hd = r0("div", "panel-hd", "<h2>빵집 업그레이드</h2>", e);
+      let hd = r0("div", "panel-hd", `<h2>${this.spec.kind} 업그레이드</h2>`, e);
       d1("panel-x", "×", hd, () => this.panel()).setAttribute("aria-label", "닫기");
       let t = () => {
         e.querySelectorAll(".row").forEach(s => s.remove());
-        for (let [s, i, r, o, a] of hi) {
+        for (let [s, i, r, o, a] of this.upgrades) {
           let f = this.lv(s), p = Math.round((o * 1.75 ** f) / 1e3) * 1e3, c = f >= 8,
             l = r0("div", "row", `<div><b>${i}</b><span>${r.replace("{v}", a(f))}${c ? "" : " → " + a(f + 1) + (s === "cap" ? "개" : "%")}</span><s>${"<i></i>".repeat(f)}${"<u></u>".repeat(8 - f)}</s></div>`, e);
           d1("buy" + (c || p0.won < p ? " no" : ""), c ? "최고" : K1(p), l, () => {
@@ -4087,8 +4090,8 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       if (s) return t(s.x, s.z);
       if (i && (i.cash > 3e3 || !r)) return t(i.cx, i.cz - 0.7);
       if (r && !e.c.length) return t(r.x, r.z - 0.95);
-      if (e.c.length) { let a = this.ds[e.c[0]]; if (a.n < J3[a.k] - 2) return t(a.x, a.z - 1); }
-      let o = Object.values(this.ds).filter(a => this.ov[a.k].n > 0).sort((a, f) => a.n / J3[a.k] - f.n / J3[f.k])[0];
+      if (e.c.length) { let a = this.ds[e.c[0]]; if (a.n < stockLimit(a.k) - 2) return t(a.x, a.z - 1); }
+      let o = Object.values(this.ds).filter(a => this.ov[a.k].n > 0).sort((a, f) => a.n / stockLimit(a.k) - f.n / stockLimit(f.k))[0];
       if (o && e.c.length < this.up("cap")) return t(this.ov[o.k].x, this.ov[o.k].z + 0.95);
       if (r) return t(r.x, r.z - 0.95);
       e.ai = [0, 0];
@@ -4109,7 +4112,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         this.wave = 13;
         P9(this.r, 9);
         N0("chime");
-        F1("<b>KTX 도착!</b> 손님이 몰려옵니다", "hot", 2400);
+        F1(`<b>${this.spec.transport} 도착!</b> 손님이 몰려옵니다`, "hot", 2400);
       }
       this.wave -= e;
       this.sp -= e;
@@ -4151,7 +4154,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       }
 
       for (let a of Object.values(this.ds)) {
-        let f = J3[a.k];
+        let f = stockLimit(a.k);
         for (let u = 0; u < a.n; u++) {
           let [d, x, g] = l5(a.x, a.z, u, a.k);
           s.b[a.k].put(d, x, g, a.k === "baguette" ? 0.12 : a.k === "siru" || a.k === "roll" ? 0 : u * 1.7, k4(a.k) * 0.92);
@@ -4175,7 +4178,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         let f = a.step(e, this.up("crew") / 100);
         a.t -= e;
         if (a.st === "idle") {
-          let p = Object.values(this.ds).filter(c => this.ov[c.k].n > 1 && c.n < J3[c.k] - 3 && !this.crew.some(l => l !== a && l.k === c.k && l.st !== "idle")).sort((c, l) => c.n / J3[c.k] - l.n / J3[l.k])[0];
+          let p = Object.values(this.ds).filter(c => this.ov[c.k].n > 1 && c.n < stockLimit(c.k) - 3 && !this.crew.some(l => l !== a && l.k === c.k && l.st !== "idle")).sort((c, l) => c.n / stockLimit(c.k) - l.n / stockLimit(l.k))[0];
           if (p && a.t < 0) { a.k = p.k; let c = this.ov[p.k]; a.go(c.x + x0(-0.6, 0.6), c.z + 1); a.face(c.x, c.z); a.st = "o"; }
         } else if (a.st === "o" && f) {
           if (a.t < 0) {
@@ -4188,7 +4191,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
         } else if (a.st === "d" && f && a.t < 0) {
           a.t = 0.12;
           let p = this.ds[a.k];
-          a.c.length && p.n < J3[p.k] ? (a.c.pop(), p.n++) : a.c.length || ((a.st = "idle"), (a.t = 0.2));
+          a.c.length && p.n < stockLimit(p.k) ? (a.c.pop(), p.n++) : a.c.length || ((a.st = "idle"), (a.t = 0.2));
         }
         a.draw(a.c.length ? 1 : 0);
         a.c.length && c5(a.x, a.z, a.ry, a.c, 0, 0);
@@ -4291,12 +4294,12 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
             i.z += 1.5;
             this.r.clip(i, 0.33); // Bug fix: prevent clipping into nearby display!
           }
-          a.id === "gold" && setTimeout(() => { N0("win"); H2("<small>모든 시설 완성</small>전국 빵지순례 성지", "go", 3600); }, 1500);
+          a.id === "gold" && setTimeout(() => { N0("win"); H2(`<small>모든 시설 완성</small>${this.spec.finalName}`, "go", 3600); }, 1500);
           break;
         }
       }
 
-      this.gold && s.b.soboro.put(2.9, 0.95 + Math.sin(t * 2) * 0.06, 3.4, t * 0.8, 13);
+      this.gold && s.b[this.spec.firstProduct].put(2.9, 0.95 + Math.sin(t * 2) * 0.06, 3.4, t * 0.8, 13);
       i.draw(t, 2);
       i.wob = Math.min(0.5, i.s * 0.06);
       this.fly.tick(e);
@@ -4317,10 +4320,10 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       }
       if (this.uk > 0.25) {
         this.uk = 0;
-        this.uTr.children[1].textContent = this.wave > 0 ? "손님 몰림!" : `다음 열차 ${Math.ceil(this.wt)}초`;
+        this.uTr.children[1].textContent = this.wave > 0 ? "손님 몰림!" : `${this.spec.nextArrival} ${Math.ceil(this.wt)}초`;
         this.uTr.classList.toggle("hot", this.wave > 0);
         this.uTr.querySelector("i").style.transform = `scaleX(${this.wave > 0 ? this.wave / 13 : 1 - this.wt / 52})`;
-        let canCnt = hi.filter(([f, , , p]) => this.lv(f) < 8 && p0.won >= Math.round((p * 1.75 ** this.lv(f)) / 1e3) * 1e3).length;
+        let canCnt = this.upgrades.filter(([f, , , p]) => this.lv(f) < 8 && p0.won >= Math.round((p * 1.75 ** this.lv(f)) / 1e3) * 1e3).length;
         this.uB.classList.toggle("can", canCnt > 0);
         this.uB.innerHTML = `업그레이드${canCnt ? ` (${canCnt})` : ""}${je ? "" : " <kbd>U</kbd>"}`;
       }
@@ -4348,7 +4351,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
 var O2 = null, a2 = null, H1 = 0, d5 = !1, et = 0, Xm = 0, tt = null, D0 = null, m5 = 0, k9 = !0, qm = 0,
   $m = [
     ["shoes", "운동화", "달리기가 빨라집니다", 25e3, 4],
-    ["bag", "보온 가방", "부딪혀도 빵이 덜 눌립니다", 18e3, 4],
+    ["bag", "보온 가방", "부딪혔을 때 상품을 보호합니다", 18e3, 4],
     ["tray", "넓은 쟁반", "쟁반이 덜 흔들립니다", 18e3, 4],
     ["boost", "부스터 통", "부스터를 하나 더 들고 출발하고 더 오래 갑니다", 22e3, 4],
     ["spring", "점프 신발", "점프 부스터가 더 높이 뜹니다", 16e3, 3]
@@ -4385,7 +4388,7 @@ function st() {
   $3.dataset.region = region.id;
   const frame = r0("main", "station-frame", "", $3);
   const header = r0("header", "station-header", "", frame);
-  r0("div", "station-brand", '<img src="./assets/favicon.svg" width="38" height="38" alt=""><span>빵러쉬</span>', header);
+  r0("div", "station-brand", `<img src="./assets/jangteo-icon.png" width="38" height="38" alt=""><span>${GAME_TITLE}</span>`, header);
   const nav = r0("nav", "station-nav", "", header);
   nav.setAttribute("aria-label", "게임 메뉴");
   let shopButton;
@@ -4412,7 +4415,7 @@ function st() {
   }
 
   const hero = r0("section", "station-hero", "", frame);
-  const welcome = r0("div", "station-welcome", `<p class="station-kicker">${region.kicker}</p><h1><span class="station-title-main">${region.title}</span> <span class="station-title-region">${region.name}</span></h1><p class="station-intro">${region.intro}</p>`, hero);
+  const welcome = r0("div", "station-welcome", `<p class="station-kicker">${region.kicker}</p><h1><span class="station-title-main">${GAME_TITLE}</span> <span class="station-title-region">${region.name}</span></h1><p class="station-intro">${region.intro}</p>`, hero);
   const actions = r0("div", "station-actions", "", welcome);
   const start = d1("station-start", '<span></span><span aria-hidden="true">→</span>', actions, () => E6(H1));
   d1("station-practice", "조작 연습", actions, openPractice);
@@ -4470,13 +4473,14 @@ function st() {
     stops.forEach((button, index) => button.setAttribute("aria-pressed", index === H1));
     info.textContent = stage.s;
     start.firstElementChild.textContent = stage.label ?? `${stage.n}부터 시작`;
-    ticketStart.textContent = isTycoon ? "빵집으로 이동" : "이 여정 시작";
+    ticketStart.textContent = isTycoon ? "가게 운영 시작" : "이 여정 시작";
     ticket.querySelector(".station-ticket-head span").textContent = stage.n;
     choices.hidden = list.hidden = isTycoon;
 
     if (isTycoon) {
       const shop = p0.ty;
-      ticketContent.innerHTML = `<div class="station-ticket-stat"><span>누적 매출</span><b>${K1(shop?.tot || 0)}</b></div><p>${shop ? "하던 빵집에서 이어서 영업하세요." : "지갑에 있는 돈으로 빵집을 운영해 보세요."}</p>`;
+      const kind = region.tycoon.kind;
+      ticketContent.innerHTML = `<div class="station-ticket-stat"><span>누적 매출</span><b>${K1(shop?.tot || 0)}</b></div><p>${shop ? `하던 ${kind}에서 이어서 영업하세요.` : `${kind}에서 상품을 준비해 손님에게 판매해 보세요.`}</p>`;
       return;
     }
     const course = region.courses[stage.course];
@@ -5006,6 +5010,7 @@ function nf(id) {
         D0.rk.push(result.rank);
       }
       D0.coins += result.coins;
+      D0.travelers = result.travelers;
       D0.hits += result.hits;
       D0.comboBonus += result.comboBonus;
       D0.maxCombo = Math.max(D0.maxCombo, result.maxCombo);
@@ -5044,6 +5049,7 @@ function rf(step) {
     time: D0.time,
     rank: queued ? D0.rank : 0,
     wait: queued ? (D0.rank - 1) * (step.queueSeconds ?? 0.9) + 0.4 : 0,
+    travelers: D0.travelers,
     exitLabel: step.exitLabel,
     end: result => {
       D0.got = result.got;
@@ -5082,8 +5088,8 @@ function showRouteTransition(leg) {
 function of() {
   nt();
   O2 = "in";
-  a2 = new F9({});
-  gi(6, "빵 타이쿤");
+  a2 = new F9(activeRegion.tycoon);
+  gi(6, activeRegion.tycoon.name);
   xi(!1);
 }
 
@@ -5198,7 +5204,7 @@ function tg() {
   );
   ef(l, 1);
   const tycoon = activeRegion.stops.findIndex(stop => stop.mode === "tycoon");
-  if (tycoon >= 0) d1("start", "이 돈으로 빵집 열기", l, () => E6(tycoon));
+  if (tycoon >= 0) d1("start", `이 돈으로 ${activeRegion.tycoon.kind} 열기`, l, () => E6(tycoon));
   let h = r0("div", "fx", "", l);
   d1("lnk", "한 번 더 달리기", h, () => E6(activeRegion.stops.findIndex(stop => stop.course === D0.courseKey)));
   d1("lnk", "처음 화면으로", h, () => { H1 = 0; B4(st); });
@@ -5229,7 +5235,7 @@ function sg(n, e) {
 
 /* ---------------- Bootstrap & Main Loop ---------------- */
 (async () => {
-  let n = r0("div", "load", `<div class="load-badge">${activeRegion.kicker}</div><h1>${activeRegion.title}</h1><div class="bar"><i></i></div><p>출발 준비 중</p>`, G2);
+  let n = r0("div", "load", `<div class="load-badge">${activeRegion.kicker}</div><h1>${GAME_TITLE}</h1><div class="bar"><i></i></div><p>출발 준비 중</p>`, G2);
   b9.prepend(j1.domElement);
   applyGraphicsQuality(p0.qual || "auto");
   fpsEl.style.display = p0.showFps ? "block" : "none";
