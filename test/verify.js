@@ -385,4 +385,91 @@ assert.ok(jejuMap.includes('w: 1193, h: 260') && jejuMap.includes('w: 929, h: 20
 assert.ok(Math.abs(1193 / 260 - 10 / 2.18) < 0.02 && Math.abs(929 / 200 - 6.5 / 1.4) < 0.02, 'Jeju sign aspect mismatch');
 console.log('PASS: embedded fonts, canvas sign fitting and aspect ratio fixes');
 
+// 9. AI racers ride the region's rental transport: any leg with stations lets bike-loving AI racers mount,
+// ride and dismount, while the rest stay on foot (both Daejeon Tashu and Jeju e-bike).
+const aiTransportSrc = gameSrc.slice(
+  gameSrc.indexOf('/* ---------------- AI Racer Transport ---------------- */'),
+  gameSrc.indexOf('/* ---------------- Outdoor Running Mode (w9) ---------------- */')
+);
+assert.ok(aiTransportSrc.length > 200, 'Missing AI racer transport helpers');
+const AI = vm.runInNewContext(aiTransportSrc + '\n({ AI_BIKE_PREF, AI_RACER_DISMOUNT, aiRacerTransportInit, aiRacerTransportStep });');
+const polylineLength = leg => {
+  let len = 0;
+  for (let i = 1; i < leg.p.length; i++) len += Math.hypot(leg.p[i][0] - leg.p[i - 1][0], leg.p[i][1] - leg.p[i - 1][1]);
+  return len;
+};
+const transportModelsSrc = gameSrc.slice(gameSrc.indexOf('transportModels = {'), gameSrc.indexOf('};', gameSrc.indexOf('transportModels = {')));
+const modelKeys = [...transportModelsSrc.matchAll(/(\w+): \(\) =>/g)].map(m => m[1]);
+for (const region of regions) {
+  assert.ok(modelKeys.includes(region.transport.model), `${region.id}: no 3D model for transport model ${region.transport.model}`);
+  const legs = region.id === 'daejeon' ? daejeonLegs : region.legs;
+  assert.ok(legs, `${region.id} has no legs to test`);
+  const stationLegs = Object.entries(legs).filter(([, leg]) => leg.race && !leg.bike && (leg.stations || []).length);
+  assert.ok(stationLegs.length > 0, `${region.id} needs at least one racing leg with rental stations`);
+  for (const [id, leg] of stationLegs) {
+    const len = polylineLength(leg);
+    // Aa() places each station shortly after its requested mark along the path.
+    const stations = leg.stations.map(mark => ({ s: mark + 6 })).filter(st => st.s < len - 30);
+    const racers = Array.from({ length: 5 }, (_, r) => {
+      const tr = AI.aiRacerTransportInit(leg, stations, r, len);
+      const vF = 9 + r * 0.34, vB = 12.6 + r * 0.5;
+      return { ...tr, s: 3 + (r % 3) * 1.6, vF, vB, b: tr.bike ? vB : vF };
+    });
+    const riders = racers.filter(R => R.canRide);
+    assert.ok(riders.length >= 1 && riders.length < racers.length, `${region.id} leg ${id}: expected a mixed pack of riders and runners`);
+    const mountAt = Math.min(...stations.map(st => st.s));
+    for (const R of riders) assert.equal(R.mountAt, mountAt, `${region.id} leg ${id}: riders mount at the first station`);
+    // Start and the stretch before the first station: everyone is on foot.
+    for (const R of racers) assert.equal(AI.aiRacerTransportStep(R, len), 0);
+    for (const R of racers) R.s = mountAt - 2;
+    for (const R of racers) assert.equal(AI.aiRacerTransportStep(R, len), 0);
+    // Passing the rental station: only the bike-loving racers mount, switch to bike speed, and never mount twice.
+    for (const R of racers) R.s = mountAt + 1;
+    for (const R of racers) {
+      const step = AI.aiRacerTransportStep(R, len);
+      if (R.canRide) {
+        assert.equal(step, 1, `${region.id} leg ${id}: rider should mount at the station`);
+        assert.equal(R.bike, true);
+        assert.equal(R.b, R.vB, `${region.id} leg ${id}: mounted rider uses bike speed`);
+        assert.equal(AI.aiRacerTransportStep(R, len), 0, 'a mounted racer must not remount');
+      } else {
+        assert.equal(step, 0, `${region.id} leg ${id}: non-riders keep running on foot`);
+        assert.equal(R.bike, false);
+        assert.equal(R.b, R.vF);
+      }
+    }
+    // Reaching the store: riders dismount, return to foot speed and never pick up a late station again.
+    for (const R of racers) R.s = len - AI.AI_RACER_DISMOUNT + 2;
+    for (const R of racers.filter(R => R.bike)) {
+      assert.equal(AI.aiRacerTransportStep(R, len), -1, `${region.id} leg ${id}: rider dismounts at the store approach`);
+      assert.equal(R.bike, false);
+      assert.equal(R.b, R.vF);
+    }
+    for (const R of racers) R.s = len - 10;
+    for (const R of racers) assert.equal(AI.aiRacerTransportStep(R, len), 0, 'dismounted racers must not remount');
+    for (const R of racers) assert.equal(R.bike, false);
+  }
+}
+// Bike-start legs (Daejeon legs 2, 3, 6) keep every racer mounted from the start until the store approach.
+for (const [id, leg] of Object.entries(daejeonLegs).filter(([, leg]) => leg.race && leg.bike)) {
+  const len = polylineLength(leg);
+  for (let r = 0; r < 5; r++) {
+    const vF = 9 + r * 0.34, vB = 12.6 + r * 0.5;
+    const R = { ...AI.aiRacerTransportInit(leg, [], r, len), s: 3 + (r % 3) * 1.6, vF, vB, b: vB };
+    assert.equal(R.bike, true, `Daejeon leg ${id}: bike-start racers begin mounted`);
+    assert.equal(AI.aiRacerTransportStep(R, len), 0);
+    R.s = len - AI.AI_RACER_DISMOUNT + 1;
+    assert.equal(AI.aiRacerTransportStep(R, len), -1);
+    assert.equal(R.bike, false);
+    assert.equal(R.b, R.vF);
+  }
+}
+// Source wiring: AI racers read the region's placed stations, render with the region's transport model pool, and dismount.
+assert.ok(gameSrc.includes('transport = aiRacerTransportInit(this.L, this.dev.sta, r, this.P.len)'), 'AI racers must read the leg rental stations');
+assert.ok(gameSrc.includes('let moved = aiRacerTransportStep(P, i.len);'), 'AI racer loop must step mount/dismount');
+assert.ok(gameSrc.includes('if (P.bike) {\n        let F0 = m3(P.x, P.z);\n        ce.put(P.x, F0, P.z, u0, 1);'), 'AI racer bike render must follow the racer bike state');
+assert.ok(!gameSrc.includes('if (this.L.bike) {\n        let F0 = m3(P.x, P.z);'), 'Old leg-only bike render must be gone');
+assert.ok(gameSrc.includes('ce = transportPool(transportConfig());'), 'AI racer bikes must use the region transport pool');
+console.log('PASS: AI racers mount, ride and dismount regional transport (Daejeon Tashu, Jeju e-bike)');
+
 console.log('ALL VERIFICATION CHECKS PASSED!');

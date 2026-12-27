@@ -2142,6 +2142,34 @@ function takeSnapshot() {
   }
 }
 
+/* ---------------- AI Racer Transport ---------------- */
+// Any region with region.transport can place rental stations along a leg (leg.stations, placed by Aa()).
+// Riders marked in AI_BIKE_PREF hop on the region's transport model when they pass a station, ride up to the
+// store approach and dismount there; the rest keep running on foot so every race stays a mixed pack like Daejeon.
+// Legs that start mounted (leg.bike) put every racer on a bike from the start, as before.
+var AI_BIKE_PREF = [1, 0, 1, 0, 1],
+  AI_RACER_DISMOUNT = 20;
+function aiRacerTransportInit(leg, stations, index, legLen) {
+  let bike = !!(leg && leg.bike),
+    limit = (Number.isFinite(legLen) ? legLen : 1e9) - AI_RACER_DISMOUNT - 4,
+    list = (stations || []).map(st => st.s).filter(s => Number.isFinite(s) && s > 8 && s < limit).sort((a, b) => a - b),
+    mountAt = list.length ? list[0] : -1;
+  return { bike, canRide: bike || (!!AI_BIKE_PREF[index % AI_BIKE_PREF.length] && mountAt >= 0), rode: bike, mountAt };
+}
+function aiRacerTransportStep(P, legLen) {
+  if (!P.bike && P.canRide && !P.rode && P.mountAt >= 0 && P.s >= P.mountAt) {
+    P.bike = P.rode = true;
+    P.b = P.vB;
+    return 1;
+  }
+  if (P.bike && P.s > legLen - AI_RACER_DISMOUNT) {
+    P.bike = false;
+    P.b = P.vF;
+    return -1;
+  }
+  return 0;
+}
+
 /* ---------------- Outdoor Running Mode (w9) ---------------- */
 var w9 = class {
   constructor(e) {
@@ -2187,18 +2215,27 @@ var w9 = class {
     this.rank = 6;
     this.topv = 9;
     this.rv = this.L.race
-      ? (activeRegion.racers ?? Um).map((i, r) => ({
-          n: i[0],
-          L: L4(i[1], i[2], ["#17130f", "#3d2817", "#1d1a18", "#5b3a20", "#2a1d14"][r], ["#f0c23a", "#fff", "#c8352c", "#2f6db3", "#30343a"][r], i[3] ?? Um[r][3], 0.97 + r * 0.015, r * 0.17),
-          s: 3 + (r % 3) * 1.6,
-          o: -3 + r * 1.55,
-          v: 0,
-          b: (this.bike ? 12.6 + r * 0.5 : 9 + r * 0.34) + (p0.runs > 2 ? 0.35 : 0) + [-0.5, 0, 1.1][p0.diff],
-          ph: r,
-          fin: 0,
-          st: 0,
-          c: i[1]
-        }))
+      ? (activeRegion.racers ?? Um).map((i, r) => {
+          const bonus = (p0.runs > 2 ? 0.35 : 0) + [-0.5, 0, 1.1][p0.diff],
+            vF = 9 + r * 0.34 + bonus,
+            vB = 12.6 + r * 0.5 + bonus,
+            transport = aiRacerTransportInit(this.L, this.dev.sta, r, this.P.len);
+          return {
+            n: i[0],
+            L: L4(i[1], i[2], ["#17130f", "#3d2817", "#1d1a18", "#5b3a20", "#2a1d14"][r], ["#f0c23a", "#fff", "#c8352c", "#2f6db3", "#30343a"][r], i[3] ?? Um[r][3], 0.97 + r * 0.015, r * 0.17),
+            s: 3 + (r % 3) * 1.6,
+            o: -3 + r * 1.55,
+            v: 0,
+            vF,
+            vB,
+            b: transport.bike ? vB : vF,
+            ...transport,
+            ph: r,
+            fin: 0,
+            st: 0,
+            c: i[1]
+          };
+        })
       : [];
     this.tok = [];
     for (let i = 22, r = 0; i < this.P.len - 16; i += 6.5, r++) {
@@ -2665,11 +2702,13 @@ var w9 = class {
         P.v += ((P.st > 0 ? 1.5 : r1) - P.v) * Math.min(1, e * 1.6);
         P.s += P.v * e;
         P.ph += P.v * e * 1.5;
+        let moved = aiRacerTransportStep(P, i.len);
+        moved && P.x !== void 0 && pe(P.x, 0.45, P.z, 0, moved > 0 ? 1.4 : 0.6, 0, moved > 0 ? le.j : le.b, moved > 0 ? 5 : 3);
         Math.random() < e * 0.035 && (P.st = 0.8);
         P.s > i.len - 4 && ((P.fin = 1), (P.v = 0), (P.ft = this.t));
       }
       let k = e3(i, P.s),
-        Z = P.o * (P.s > i.len - 26 || P.s < 14 ? 0.6 : 1) + Math.sin(P.s * 0.05 + P.b * 9) * 0.7,
+        Z = P.o * (P.s > i.len - 26 || P.s < 14 ? 0.6 : 1) + Math.sin(P.s * 0.05 + P.vB * 9) * 0.7,
         J = k[0] - k[3] * Z,
         e0 = k[1] + k[2] * Z;
       r2(J, e0) === 0 && ((J = k[0]), (e0 = k[1]));
@@ -2677,7 +2716,7 @@ var w9 = class {
       P.z = P.z === void 0 ? e0 : P.z + (e0 - P.z) * Math.min(1, e * 7);
       let u0 = Math.atan2(k[2], k[3]);
       if (P.s > R + (P.fin ? -99 : 0)) M++;
-      if (this.L.bike) {
+      if (P.bike) {
         let F0 = m3(P.x, P.z);
         ce.put(P.x, F0, P.z, u0, 1);
         j2.put(P.x, F0 + 0.06, P.z, u0, P.L, { ph: P.ph * 0.42, am: 0, sit: 1, le: 0.04 });
