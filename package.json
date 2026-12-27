@@ -1,0 +1,19 @@
+{
+  "name": "bbang-rush-daejeon",
+  "version": "2.0.0",
+  "description": "빵러쉬 대전 (업그레이드 에디션) - 성심당 빵지순례 3D 러닝 & 타이쿤 웹앱",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js && node dev-server.js",
+    "test": "node build.js && node test/verify.js"
+  },
+  "keywords": [
+    "daejeon",
+    "bakery",
+    "threejs",
+    "game",
+    "bbang-rush",
+    "sungsimdang"
+  ]
+}
