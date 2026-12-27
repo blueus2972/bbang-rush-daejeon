@@ -172,4 +172,217 @@ for (const street of district.names) {
   }
 }
 console.log('PASS: Jeju buildings and pedestrian routes');
+
+// 5. Checkout register queue: only shoppers who reached the counter count ahead of the player.
+const queueSrc = gameSrc.slice(
+  gameSrc.indexOf('/* ---------------- Checkout Register Queue Helpers ---------------- */'),
+  gameSrc.indexOf('/* ---------------- Bakery Interior Shopping Mode (U9) ---------------- */')
+);
+assert.ok(queueSrc.length > 500, 'Missing checkout queue helpers');
+const Q = vm.runInNewContext(queueSrc + '\n({ customerAtCounter, registerReady, registerWaiting, registerAhead, registerNext, registerStep });');
+const walkingShopper = () => ({ st: 'q', p: [[0, 0], [1, 1]] });
+const arrivedShopper = () => ({ st: 'q', p: null });
+
+// 5a. Empty counter, shopper still walking from the shelves -> 0 ahead and the player pays right away.
+assert.equal(Q.registerWaiting([walkingShopper()]), 0);
+assert.equal(Q.registerNext([walkingShopper()]), null);
+{
+  const reg = { q: [walkingShopper(), { me: 1 }], t: 0 };
+  assert.equal(Q.registerAhead(reg.q), 0);
+  assert.equal(Q.registerNext(reg.q), reg.q[1]);
+  let paid = 0, done = 0, elapsed = 0, sawAhead = null;
+  for (let i = 0; i < 40 && !paid; i++) {
+    const step = Q.registerStep(reg, 0.05, paid === 0, 4, () => paid++, () => done++);
+    if (sawAhead === null) sawAhead = step.ahead;
+    elapsed += 0.05;
+  }
+  assert.equal(sawAhead, 0, 'Empty counter must show 0 ahead even with a walking shopper in the queue');
+  assert.equal(paid, 1, 'Player should be paid immediately at an empty counter');
+  assert.equal(done, 0, 'A shopper still walking must not be served before arriving');
+  assert.ok(Math.abs(elapsed - (0.7 + 4 * 0.07)) < 0.06, 'Payment should take the normal 0.7s + per item time');
+  assert.equal(reg.q.length, 1, 'The walking shopper stays queued until they arrive');
+}
+// 5b. Several shoppers scattered in the store: only the one standing at the counter counts.
+{
+  const q = [walkingShopper(), arrivedShopper(), walkingShopper(), { me: 1 }];
+  assert.equal(Q.registerAhead(q), 1);
+  assert.equal(Q.registerNext(q), q[1]);
+  const reg = { q, t: 0 };
+  let done = 0, paid = 0, t = 0;
+  while (!done && t < 5) { Q.registerStep(reg, 0.05, true, 2, () => paid++, () => done++); t += 0.05; }
+  assert.equal(done, 1);
+  assert.equal(paid, 0);
+  assert.ok(Math.abs(t - 1.5) < 0.06, 'Serving a customer at the counter takes 1.5s');
+  assert.equal(Q.registerAhead(reg.q), 0, 'With only walking shoppers left, the player is next');
+  const nextStep = Q.registerStep(reg, 0.05, true, 2, () => paid++, () => done++);
+  assert.equal(reg.cur && reg.cur.me, 1, 'After the customer at the counter leaves, the player is served next');
+  assert.equal(nextStep.ahead, 0);
+}
+// 5c. A walking shopper who is behind the player must never preempt the player.
+{
+  const reg = { q: [{ me: 1 }, walkingShopper()], t: 0 };
+  assert.equal(Q.registerAhead(reg.q), 0);
+  assert.equal(Q.registerNext(reg.q).me, 1);
+  let paid = 0, t = 0;
+  while (!paid && t < 5) { Q.registerStep(reg, 0.05, true, 2, () => paid++, () => {}); t += 0.05; }
+  assert.equal(paid, 1);
+  assert.equal(reg.q.length, 1);
+}
+// 5d. Source wiring: register loop uses registerStep, tycoon waits for a customer at the counter.
+assert.ok(gameSrc.includes('registerStep(o, e, p, i.c.length'), 'U9 register loop must use registerStep');
+assert.ok(!gameSrc.includes('d = u < 0 ? o.q.length : u'), 'Old queue length count must be gone');
+assert.ok(gameSrc.includes('customerAtCounter(a.q[0]) && G1.put("rg"'), 'Tycoon register badge must wait for an arrived customer');
+assert.ok(gameSrc.includes('if (p && customerAtCounter(p) && p.qi === 0'), 'Tycoon register service must require an arrived customer');
+console.log('PASS: checkout queue counts only customers standing at the counter');
+
+// 6. Region rideable transport: Daejeon keeps Tashu, Jeju adds an electric bike with stations on every leg.
+assert.ok(gameSrc.includes('transportModels = { bike: () => i9(), ebike: () => jejuEbike() }'), 'Missing transport model registry');
+assert.ok(gameSrc.includes('var jejuEbike = () => i9('), 'Missing Jeju e-bike model builder');
+assert.ok(gameSrc.includes('for (let l of t.stations || t.tashu || [])'), 'Station placement must read leg.stations');
+for (const region of regions) {
+  const t = region.transport;
+  assert.ok(t, `Region ${region.id} has no transport config`);
+  for (const field of ['id', 'name', 'sign', 'color', 'ring', 'model', 'hint', 'mount', 'dismount', 'ach']) {
+    assert.ok(t[field], `Transport ${region.id} missing ${field}`);
+  }
+  assert.ok(region.achievements.some(a => a.id === t.ach), `${region.id}: transport achievement ${t.ach} is not listed`);
+}
+const daejeonRegion = regions.find(region => region.id === 'daejeon');
+assert.equal(daejeonRegion.transport.id, 'tashu');
+assert.equal(daejeonRegion.transport.model, 'bike');
+const daejeonLegs = daejeonRegion.createLegs({
+  point: () => [0, 0], station: { ry: 0 }, bakery: {}, lotte: {}, lotteOffset: 0,
+  dcc: {}, westStation: {}, northStation: {}, bridge: [[0, 0], [1, 1]]
+});
+assert.deepEqual(
+  Object.entries(daejeonLegs).filter(([, leg]) => (leg.stations || []).length).map(([id]) => id).sort(),
+  ['1', '4', '5'],
+  'Daejeon must keep its Tashu stations on the same legs'
+);
+assert.deepEqual(
+  Object.entries(daejeonLegs).filter(([, leg]) => leg.bike).map(([id]) => id).sort(),
+  ['2', '3', '6'],
+  'Daejeon bike-start legs must stay unchanged'
+);
+assert.equal(jejuRegion.transport.model, 'ebike');
+for (const id of ['7', '8', '9', '10', '11']) {
+  const leg = jejuRegion.legs[id];
+  assert.ok(Array.isArray(leg.stations) && leg.stations.length >= 2, `Jeju leg ${id} needs transport stations`);
+  let polyline = 0;
+  for (let i = 1; i < leg.p.length; i++) polyline += Math.hypot(leg.p[i][0] - leg.p[i - 1][0], leg.p[i][1] - leg.p[i - 1][1]);
+  assert.ok(leg.stations.every((s, i, list) => Number.isFinite(s) && s > 20 && s < polyline - 20 && (!i || s > list[i - 1])), `Jeju leg ${id} station positions are invalid`);
+}
+assert.ok(!daejeonLegs[1].tashu, 'Daejeon legs use the generic stations field');
+console.log('PASS: region transport — Daejeon Tashu kept, Jeju electric bike stations on all five legs');
+
+// 7. Traffic lights: pedestrian green always means vehicle red, cars stop before the line, and every Jeju crosswalk has stops.
+const trafficSandboxBase = { S0: color => color, I1: () => {}, x0: (a, b) => (a + b) / 2, M1: list => list[0] };
+const makeTraffic = (map, zoneIndex, ax) => {
+  const ztLocal = (l, h) => (Math.abs(l * ax[0] + h * ax[1]) > 0.7 ? 0 : 1);
+  return vm.runInNewContext(`${trafficSource}
+    (() => {
+      const t = Object.create(n9.prototype);
+      t.len = { sedan: 4.75, suv: 4.65, mini: 3.6, taxi: 4.75, bus: 10.7, truck: 5.3 };
+      t.wid = { sedan: 0.95, suv: 0.97, mini: 0.83, taxi: 0.95, bus: 1.28, truck: 0.97 };
+      const zoneData = {};
+      t.zone(zoneData);
+      return { t, zoneData };
+    })()`, { ...trafficSandboxBase, f0: map, zt: ztLocal, R2: zoneIndex });
+};
+const jejuTraffic = makeTraffic(district, 5, district.ax);
+const jt = jejuTraffic.t;
+assert.equal(jt.lanes.length, 8);
+const jejuStops = jt.lanes.flatMap(lane => lane.stops);
+assert.equal(jejuTraffic.zoneData.crossings.size, 9, 'Every Jeju crosswalk must be mapped to its vehicle axis');
+assert.equal(jejuStops.length, 18, 'All 9 Jeju crosswalks must stop both lanes');
+for (const stop of jejuStops) {
+  assert.equal(stop.ax, 0, 'Jeju lanes run east-west (axis 0)');
+  assert.ok(stop.e - stop.s > 1.4, 'Stop line must sit in front of the crosswalk');
+}
+for (const zebra of district.zebra) {
+  assert.equal(jt.crossingAxis(zebra), 0, `Crosswalk ${zebra[6]} axis must come from its lanes`);
+  const stops = jejuStops.filter(stop => stop.j === zebra[6]);
+  assert.equal(stops.length, 2, `Crosswalk ${zebra[6]} needs a stop per lane`);
+  let walkAt = -1;
+  for (let time = 0; time < 22; time += 0.1) if (jt.walkCross(zebra, time)) { walkAt = time; break; }
+  assert.ok(walkAt >= 0, `Crosswalk ${zebra[6]} never shows a walk signal`);
+  assert.equal(jt.green(zebra[6], jt.crossingAxis(zebra), walkAt), false, 'Pedestrian green must never coincide with vehicle green');
+  for (const stop of stops) {
+    assert.ok(jt.stopSpeed(stop, 12, 10, walkAt) !== null, 'Cars approaching on pedestrian green must be slowed');
+    assert.equal(jt.stopSpeed(stop, -0.5, 10, walkAt), null, 'Cars already past the line clear the crosswalk');
+  }
+}
+// Pedestrian walk never overlaps vehicle green on either axis, across the whole 22 s cycle.
+for (const axis of [0, 1]) for (let j = 0; j < 9; j++) for (let time = 0; time < 22; time += 0.1) {
+  if (jt.walk(j, axis, time)) assert.equal(jt.green(j, axis, time), false);
+}
+// Car approaching a red crosswalk comes to a stop before the stop line (never rolls into the crosswalk).
+for (const stop of jejuStops.slice(0, 2)) {
+  const j = stop.j;
+  let t0 = 0;
+  while (t0 < 22 && !(jt.green(j, 0, t0) && !jt.green(j, 0, t0 + 0.05))) t0 += 0.05;
+  let d = 24, v = 11, time = t0, minD = d, stoppedDuringWalk = false;
+  for (let i = 0; i < 240; i++) {
+    const cap = jt.stopSpeed(stop, d, v, time);
+    const target = cap === null ? 12.5 : cap;
+    v += Math.max(-13 * 0.05, Math.min(3.2 * 0.05, target - v));
+    d -= v * 0.05; time += 0.05; minD = Math.min(minD, d);
+    if (jt.walk(j, 0, time) && v < 0.4 && d > 0) stoppedDuringWalk = true;
+  }
+  assert.ok(minD >= -0.01, 'A car approaching on red must not cross the stop line');
+  assert.ok(stoppedDuringWalk, 'A car must wait before the crosswalk while the pedestrian light is green');
+}
+// Daejeon keeps its crosswalk stops and gets the same guarantee.
+const engineSrc = fs.readFileSync(path.join(pubDir, '..', 'src', 'engine-core.js'), 'utf8');
+const mapStart = engineSrc.indexOf('In={');
+let mapEnd = mapStart + 3, mapDepth = 0;
+for (; mapEnd < engineSrc.length; mapEnd++) {
+  const ch = engineSrc[mapEnd];
+  if (ch === '{') mapDepth++;
+  else if (ch === '}') { mapDepth--; if (mapDepth === 0) { mapEnd++; break; } }
+}
+const daejeonMap = vm.runInNewContext('(' + engineSrc.slice(mapStart + 3, mapEnd) + ')');
+const axAt = engineSrc.indexOf('In.ax=[', mapEnd);
+const axMatch = axAt >= 0 ? engineSrc.slice(axAt, axAt + 60).match(/In\.ax=\[([-\d.]+),([-\d.]+)\]/) : null;
+assert.ok(axMatch, 'Missing Daejeon map axis');
+daejeonMap.ax = [Number(axMatch[1]), Number(axMatch[2])];
+const daejeonTraffic = makeTraffic(daejeonMap, 0, daejeonMap.ax);
+const dt = daejeonTraffic.t;
+const daejeonStops = dt.lanes.flatMap(lane => lane.stops);
+assert.ok(daejeonStops.length >= 50, 'Daejeon crosswalk stop lines must still be created');
+const activeZebras = daejeonMap.zebra.filter(z => z[6] !== undefined && z[7]);
+for (const stop of daejeonStops) {
+  assert.ok(stop.e - stop.s > 1.4, 'Daejeon stop line must sit in front of the crosswalk');
+  const match = activeZebras.filter(z => z[6] === stop.j && dt.crossingAxis(z) === stop.ax);
+  assert.ok(match.length > 0, `Daejeon stop ${stop.j} (axis ${stop.ax}) has no matching active crosswalk`);
+  let walkAt = -1;
+  for (let time = 0; time < 22; time += 0.1) if (dt.walk(stop.j, stop.ax, time)) { walkAt = time; break; }
+  assert.ok(walkAt >= 0 && dt.stopSpeed(stop, 12, 10, walkAt) !== null, 'Daejeon cars must be capped on pedestrian green');
+}
+assert.ok(daejeonTraffic.zoneData.crossings.size >= activeZebras.length, 'Daejeon crosswalk axes must be mapped from lanes');
+assert.ok(!trafficSource.includes('s: x - 4.4'), 'Old stop line inside the crosswalk must be gone');
+assert.ok(!trafficSource.includes('a.s - this.len[a.ty] / 2 - g.s > -2'), 'Buggy leader exception must be gone');
+console.log('PASS: pedestrian green halts cars before every Daejeon and Jeju crosswalk');
+
+// 8. Fonts and canvas signs: embedded subsets cover the app, middle dots are replaced on BHS signs and text is fitted.
+const fontsCss = fs.readFileSync(path.join(pubDir, 'css', 'fonts.css'), 'utf8');
+const faces = [...fontsCss.matchAll(/@font-face\{[^}]*font-family:"([^"]+)"[^}]*base64,([^)]+)\)/g)];
+assert.equal(faces.length, 4, 'Expected 4 embedded @font-face blocks');
+for (const [, family, b64] of faces) {
+  const buf = Buffer.from(b64, 'base64');
+  assert.ok(buf.length > 4000 && buf[0] === 0x77 && buf[1] === 0x4f && buf[2] === 0x46 && buf[3] === 0x32, `Invalid WOFF2 payload for ${family}`);
+}
+for (const family of ['BHS', 'PT', 'BEB']) assert.ok(faces.some(([, f]) => f === family), `Missing font face ${family}`);
+assert.ok(fontsCss.includes('font-family:"PT";font-weight:100 699') && fontsCss.includes('font-family:"PT";font-weight:700 900'), 'PT weights missing');
+const p1Src = engineSrc.slice(engineSrc.indexOf('function p1('), engineSrc.indexOf('var In={road:'));
+assert.ok(p1Src.includes('replace(/\\u00B7/g,"|")'), 'BHS canvas labels must replace the missing middle dot glyph');
+assert.ok(p1Src.includes('measureText') && p1Src.includes('letterSpacing'), 'Canvas labels must measure and fit their text');
+assert.ok(engineSrc.includes('"BHS","Black Han Sans","PT","Pretendard"'), 'BHS stack needs the Pretendard fallback');
+assert.ok(engineSrc.includes('h6=\'"PT","Pretendard","Apple SD Gothic Neo","Malgun Gothic"'), 'PT stack needs Korean fallbacks');
+assert.ok(gameSrc.includes('await document.fonts.ready;'), 'Boot must wait for the fonts before drawing signs');
+assert.ok(css.includes('"BHS", "Black Han Sans", "PT", "Pretendard"'), 'CSS heading stack needs the Pretendard fallback');
+assert.ok(jejuMap.includes('w: 1193, h: 260') && jejuMap.includes('w: 929, h: 200'), 'Jeju sign canvases must match their plane aspect ratios');
+assert.ok(Math.abs(1193 / 260 - 10 / 2.18) < 0.02 && Math.abs(929 / 200 - 6.5 / 1.4) < 0.02, 'Jeju sign aspect mismatch');
+console.log('PASS: embedded fonts, canvas sign fitting and aspect ratio fixes');
+
 console.log('ALL VERIFICATION CHECKS PASSED!');

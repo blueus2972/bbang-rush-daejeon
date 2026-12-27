@@ -15,6 +15,22 @@ const DAEJEON_REGION = {
   footer: "비공식 팬 게임 · 지도 자료 © OpenStreetMap contributors",
   saveKey: "bbangrush_v2",
   legacySaveKey: "bbangrush1",
+  // Rideable public bike. Every leg can place stations along its path (`stations`) or start mounted (`bike: 1`).
+  transport: {
+    id: "tashu",
+    name: "타슈",
+    sign: "타슈",
+    color: "#1ea35a",
+    accent: "#f4fffb",
+    ring: "#35e0b0",
+    model: "bike",
+    hint: "원 안에 들어가면 탑니다",
+    dismountHint: "X 키를 누르면 내립니다",
+    touchDismountHint: "하차 버튼을 누르면 내립니다",
+    mount: "타슈를 탔습니다. 빨라지는 대신 크게 돕니다",
+    dismount: "타슈에서 내렸습니다",
+    ach: "tashu_rider"
+  },
   products: {
     soboro:{n:"튀김소보로",p:1700,c:"#c07a2c",h:.075,bake:1.5},
     chive:{n:"판타롱부추빵",p:2e3,c:"#d9a24e",h:.07,bake:2.1},
@@ -219,11 +235,11 @@ function daejeonLegs({ point: c0, station: u1, bakery: I2, lotte: u2, lotteOffse
     Pm = [[617, -338.4], [557.4, -310.3], [449, -271], [345.2, -230.9], [225.6, -180.2], [209.3, -168.6], [90, -118.8], [74, -112.4], [66.4, -107.6], [62.8, -98.6], [56.5, -94.6], [46.4, -91], [37.4, -86.6], [40.8, -72], [53.2, -9], [53, 12], c0(R3, 2, 16), c0(R3, 0, 10), c0(R3, 0, 4.6)];
 
   return {
-    1: { intro: [1, "대전역에서 본점까지"], markName: "본점 가는 길", z: 0, p: fi, goal: "성심당 본점", near: "성심당 본점 앞", win: "본점 도착!", race: 1, bike: 0, tashu: [62, 330], at0: ["대전역 서광장", "Daejeon Station"] },
-    2: { intro: [3, "타슈 타고 롯데백화점으로"], markName: "롯데점 가는 길", transition: { from: "hq", to: "lotte", via: [168, 168], detail: "대흥동을 지나 계룡로로" }, z: 1, p: Cm, goal: "성심당 롯데점", near: "롯데백화점 1층", win: "롯데점 도착!", race: 1, bike: 1, tashu: [], at0: ["롯데백화점 앞", "Gyeryong-ro"] },
-    3: { intro: [4, "엑스포다리를 건너 DCC로"], markName: "DCC 가는 길", transition: { from: "lotte", to: "dcc", via: [40, 66], detail: "둔산을 지나 갑천으로" }, z: 2, p: Rm, goal: "성심당 DCC점", near: "DCC 1층", win: "DCC점 도착!", race: 1, bike: 1, tashu: [], at0: ["엑스포시민광장", "Expo Plaza"] },
-    4: { intro: [5, "빵을 지키며 대전역으로"], markName: "대전역 가는 길", transition: { from: "dcc", to: "stn", via: [214, 60], detail: "갑천을 건너 중앙로로" }, z: 0, p: Am, goal: "성심당 대전역점", near: "대전역 안으로", win: "대전역 도착!", race: 0, bike: 0, returnLeg: true, tashu: [34, 250], at0: ["대전역 서광장", "Daejeon Station"] },
-    5: { intro: [0, "계백로를 지나 서대전역으로"], markName: "서대전역 가는 길", transition: { from: "", to: "sdj", via: [160, 146], detail: "가상 지점 하나 · 서대전역" }, z: 3, p: Im, goal: "서대전역 가상 지점", near: "서대전역 앞", win: "서대전역 도착!", race: 1, bike: 0, empty: 1, fic: 1, tashu: [70, 360], at0: ["서대전역 광장", "Seodaejeon Station"] },
-    6: { intro: [0, "벚꽃길을 지나 신탄진역으로"], markName: "신탄진역 가는 길", transition: { from: "sdj", to: "stj", via: [226, 128], detail: "가상 지점 둘 · 신탄진역" }, z: 4, p: Pm, goal: "신탄진역 가상 지점", near: "신탄진역 앞", win: "신탄진역 도착!", race: 1, bike: 1, fic: 1, tashu: [], at0: ["신탄진역 앞", "Sintanjin Station"] }
+    1: { intro: [1, "대전역에서 본점까지"], markName: "본점 가는 길", z: 0, p: fi, goal: "성심당 본점", near: "성심당 본점 앞", win: "본점 도착!", race: 1, bike: 0, stations: [62, 330], at0: ["대전역 서광장", "Daejeon Station"] },
+    2: { intro: [3, "타슈 타고 롯데백화점으로"], markName: "롯데점 가는 길", transition: { from: "hq", to: "lotte", via: [168, 168], detail: "대흥동을 지나 계룡로로" }, z: 1, p: Cm, goal: "성심당 롯데점", near: "롯데백화점 1층", win: "롯데점 도착!", race: 1, bike: 1, stations: [], at0: ["롯데백화점 앞", "Gyeryong-ro"] },
+    3: { intro: [4, "엑스포다리를 건너 DCC로"], markName: "DCC 가는 길", transition: { from: "lotte", to: "dcc", via: [40, 66], detail: "둔산을 지나 갑천으로" }, z: 2, p: Rm, goal: "성심당 DCC점", near: "DCC 1층", win: "DCC점 도착!", race: 1, bike: 1, stations: [], at0: ["엑스포시민광장", "Expo Plaza"] },
+    4: { intro: [5, "빵을 지키며 대전역으로"], markName: "대전역 가는 길", transition: { from: "dcc", to: "stn", via: [214, 60], detail: "갑천을 건너 중앙로로" }, z: 0, p: Am, goal: "성심당 대전역점", near: "대전역 안으로", win: "대전역 도착!", race: 0, bike: 0, returnLeg: true, stations: [34, 250], at0: ["대전역 서광장", "Daejeon Station"] },
+    5: { intro: [0, "계백로를 지나 서대전역으로"], markName: "서대전역 가는 길", transition: { from: "", to: "sdj", via: [160, 146], detail: "가상 지점 하나 · 서대전역" }, z: 3, p: Im, goal: "서대전역 가상 지점", near: "서대전역 앞", win: "서대전역 도착!", race: 1, bike: 0, empty: 1, fic: 1, stations: [70, 360], at0: ["서대전역 광장", "Seodaejeon Station"] },
+    6: { intro: [0, "벚꽃길을 지나 신탄진역으로"], markName: "신탄진역 가는 길", transition: { from: "sdj", to: "stj", via: [226, 128], detail: "가상 지점 둘 · 신탄진역" }, z: 4, p: Pm, goal: "신탄진역 가상 지점", near: "신탄진역 앞", win: "신탄진역 도착!", race: 1, bike: 1, fic: 1, stations: [], at0: ["신탄진역 앞", "Sintanjin Station"] }
   }
 }
