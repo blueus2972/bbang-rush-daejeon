@@ -1,6 +1,8 @@
-/* Built harbor district around the three configured running routes. */
+/* Built harbor district around the five configured running routes. */
 const JEJU_SHOPS = [
   { key: "jejuMarket", x: -158, z: -263, accent: "#bd6337", stalls: "감귤과 제주 떡" },
+  { key: "jejuOlle", x: 96, z: -212, accent: "#c2661f", stalls: "서귀포 햇살 담은 감귤" },
+  { key: "jejuAewol", x: 60, z: 5, accent: "#a4476a", stalls: "애월 바다를 닮은 디저트" },
   { key: "jejuGifts", x: 181, z: -153, accent: "#318379", stalls: "항구에서 만나는 제주 선물" }
 ];
 
@@ -13,8 +15,8 @@ function jejuDistrict() {
   const roads = roadCenters.map(z => polygon(-365, z - 6, 365, z + 6));
   const waterline = 153;
   const crossings = [
-    [-137, -278], [217, -278], [-222, -160], [216, -160],
-    [-222, -30], [277, -30], [-222, 45], [277, 45]
+    [67, -278], [-222, -160], [111, -160], [89, -30],
+    [176, -30], [277, -30], [-222, 45], [-222, -30], [277, 45]
   ];
   const map = {
     b: [-365, -395, 365, 205],
@@ -48,8 +50,10 @@ function jejuDistrict() {
 
   const pathNames = [
     ["항구 돌담길", "시장 서쪽 거리", "Harbor Walk"],
-    ["시장 골목", "마을 중심로", "Market Street"],
-    ["선물가게 거리", "해안 산책로", "Coastal Walk"]
+    ["시장 남길", "남쪽 해안로", "Shore Road"],
+    ["올레 북길", "마을 중심로", "Village Road"],
+    ["애월 카페길", "선물가게 거리", "Cafe Street"],
+    ["동쪽 해안길", "해안 산책로", "Coastal Walk"]
   ];
   const segments = [];
   const crossRoad = z => roadCenters.some(center => Math.abs(z - center) < 6.01);
@@ -87,7 +91,7 @@ function jejuDistrict() {
       for (let cut = 1; cut < cuts.length; cut++) {
         const a = cuts[cut - 1], b = cuts[cut];
         if (crossRoad(z + dz * (a + b) / 2)) continue;
-        if (index === 0 && point === 1 || index === 2 && point === route.length - 1) continue;
+        if (index === 0 && point === 1 || index === routes.length - 1 && point === route.length - 1) continue;
         const cap = offset => [x + dx * offset, z + dz * offset];
         const [fromX, fromZ] = cap(a), [toX, toZ] = cap(b);
         map.ped.push([digitize([

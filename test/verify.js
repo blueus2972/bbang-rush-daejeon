@@ -121,9 +121,47 @@ for (const region of regions) {
 }
 console.log('PASS: regional orders, stores, management facilities and save keys');
 
+// Jeju's expanded four-store harbor tour: every store on the route has a map point,
+// shelves stock exactly the limited goods it sells, and every leg transition lands on the map.
+const jejuRegion = regions.find(region => region.id === 'jeju');
+const jejuCourse = jejuRegion.courses.main;
+const jejuStoreStops = jejuCourse.steps.flatMap(step => step.store ? [step.store] : []);
+assert.equal(jejuStoreStops.join(','), 'jejuMarket,jejuOlle,jejuAewol,jejuGifts');
+for (const storeKey of jejuStoreStops) {
+  const store = jejuRegion.stores[storeKey];
+  assert.ok(jejuCourse.map[storeKey], `Missing route map point: ${storeKey}`);
+  for (const key of store.only) {
+    assert.ok(store.st.some(([item]) => item === key), `${storeKey}: ${key} is not on a shelf`);
+  }
+  for (const [key] of store.st) assert.ok(store.only.includes(key), `${storeKey}: ${key} is not a limited item`);
+}
+for (const [legId, leg] of Object.entries(jejuRegion.legs)) {
+  const course = Object.values(jejuRegion.courses).find(item => item.steps.some(step => String(step.leg) === legId));
+  assert.ok(course, `Leg ${legId} is not used by a course`);
+  if (leg.transition) {
+    assert.ok(course.map[leg.transition.from] && course.map[leg.transition.to], `Leg ${legId} transition is off the map`);
+    assert.ok(leg.transition.via.every(Number.isFinite), `Leg ${legId} transition point is invalid`);
+  }
+}
+assert.ok(Object.keys(jejuRegion.products).length >= 14, 'Jeju should offer the expanded catalog');
+assert.ok(jejuRegion.tycoon.facilities.some(([key]) => key === 'jejuPorkCroquette'), 'Missing croquette station');
+assert.ok(jejuRegion.tycoon.wingRequired.every(key => key === 'wing' || jejuRegion.tycoon.production[key] || jejuRegion.tycoon.facilities.some(([id]) => id === key)), 'Invalid wing requirement');
+const gameSrc = fs.readFileSync(path.join(pubDir, '..', 'src', 'game.js'), 'utf8');
+const productGeometrySrc = gameSrc.slice(gameSrc.indexOf('function productGeometry'), gameSrc.indexOf('function z4('));
+for (const region of regions) {
+  for (const [key, product] of Object.entries(region.products)) {
+    if (product.model) assert.ok(productGeometrySrc.includes(`case "${product.model}"`), `Unknown 3D model for ${key}: ${product.model}`);
+  }
+}
+console.log('PASS: every product model has a 3D builder');
+console.log('PASS: Jeju four-store tour, route map and transitions');
+
 const jejuMap = fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', 'jeju-map.js'), 'utf8');
 const district = vm.runInNewContext(regionSource + '\n' + jejuMap.split('function installJejuMap()')[0] + '\njejuDistrict();');
 assert.ok(district.blds.length >= 100, 'Jeju streets should have buildings along the routes');
+for (const site of ['jejuMarket', 'jejuOlle', 'jejuAewol', 'jejuGifts', 'harbor']) {
+  assert.ok(district.sites[site], `Missing Jeju shop site: ${site}`);
+}
 for (const street of district.names) {
   for (let index = 0; index < street.p.length; index += 2) {
     const [x, z] = street.p.slice(index, index + 2);
