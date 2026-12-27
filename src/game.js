@@ -730,10 +730,12 @@ function l9(n) {
 async function y6(n, e = async () => {}) {
   if (!a9[n]) {
     Y8(n);
-    aa(n);
+    const decorate = cd[n].decorate;
+    if (!decorate) aa(n);
     await Wo(e);
     await e("성심당 불을 켜는 중", 0.7);
-    fa(n);
+    if (decorate) decorate();
+    else fa(n);
     em();
     a9[n] = { B: W3, MW: U4, MH: fe, mask: Gt };
     im(n);
@@ -809,42 +811,15 @@ function eulReul(word) {
   return "을";
 }
 
-/* ---------------- Bread Encyclopedia Lore & Achievements ---------------- */
-var BREAD_LORE = {
-  soboro: { desc: "1980년 탄생한 대전의 상징. 바삭한 소보로 속에 달콤한 팥앙금이 가득합니다.", branch: "본점·전 지점" },
-  chive: { desc: "향긋한 부추와 계란, 햄이 조화로운 성심당 3대 시그니처 빵입니다.", branch: "본점·전 지점" },
-  echo: { desc: "대전 보문산의 능선을 닮은 겹겹이 패스트리. 달콤한 시럽 풍미가 일품입니다.", branch: "본점 한정" },
-  baguette: { desc: "짭짤하고 고소한 명란 마요네즈를 듬뿍 바른 겉바속촉 바게트입니다.", branch: "본점 한정" },
-  roll: { desc: "부드러운 카스텔라 시트에 진한 우유 생크림을 말아낸 케이크부띠끄 인기작.", branch: "DCC점 한정" },
-  siru: { desc: "제철 딸기를 아낌없이 쌓아 올린 오픈런의 전설! 쟁반 균형에 주의하세요.", branch: "DCC점 한정" },
-  yaki: { desc: "감칠맛 가득한 볶음면과 소스가 듬뿍 들어간 롯데점 시그니처 조리빵.", branch: "롯데점 한정" },
-  olive: { desc: "올리브 치아바타에 신선한 채소와 치즈를 채운 담백한 샌드위치.", branch: "롯데점 한정" },
-  matcha: { desc: "쌉싸름하고 진한 말차 생크림이 듬뿍 들어간 부드러운 크림빵.", branch: "DCC점 한정" },
-  melon: { desc: "바삭한 초코 쿠키 크러스트가 덮인 달콤한 메론빵.", branch: "DCC점 한정" },
-  gift: { desc: "튀김소보로와 부추빵을 알차게 담은 대전역 귀경 필수 선물 세트!", branch: "대전역점 한정" },
-  noodle: { desc: "서대전역의 추억을 담은 상상 메뉴. 쫄깃한 식감의 가락국수 모티브 빵!", branch: "서대전역(가상)" },
-  honam: { desc: "호남선 기차 여행의 낭만을 담은 달콤한 통단팥빵.", branch: "서대전역(가상)" },
-  cherry: { desc: "신탄진 벚꽃길을 닮은 분홍빛 크림이 가득한 봄 감성 빵.", branch: "신탄진역(가상)" },
-  lake: { desc: "대청호의 잔잔한 물결을 표현한 촉촉한 크림 패스트리.", branch: "신탄진역(가상)" }
-};
-
-var ACHIEVEMENTS = [
-  { id: "first_clear", title: "첫 빵지순례", desc: "기차를 놓치지 않고 첫 심부름 완주", reward: 10000, icon: "1ST" },
-  { id: "soboro10", title: "튀소 마스터", desc: "튀김소보로 누적 10개 이상 구매", reward: 8000, icon: "10X" },
-  { id: "perfect_box", title: "무결점 배달", desc: "빵 상태 95% 이상으로 심부름 완주", reward: 20000, icon: "95%" },
-  { id: "early_bird", title: "KTX 여유 탑승", desc: "남은 시간 2분 이상 남기고 완주", reward: 15000, icon: "2M+" },
-  { id: "tashu_rider", title: "타슈 라이더", desc: "대전 공영자전거 타슈 탑승하기", reward: 5000, icon: "BIKE" },
-  { id: "coupon30", title: "쿠폰 수집가", desc: "한 번의 여정에서 빵 쿠폰 30장 이상 획득", reward: 10000, icon: "30+" },
-  { id: "first_place", title: "대전 1등 러너", desc: "레이스 구간에서 1등으로 지점 도착", reward: 12000, icon: "#1" },
-  { id: "tycoon3", title: "대전역 사장님", desc: "빵 타이쿤에서 시설 3개 이상 오픈", reward: 25000, icon: "CEO" },
-  { id: "extra_clear", title: "가상 지점 탐험가", desc: "서대전·신탄진 번외편 완주", reward: 15000, icon: "EX" },
-  { id: "rank_s", title: "전설의 S랭크", desc: "심부름 최종 평가 S등급 달성", reward: 30000, icon: "S" }
-];
-
 /* ---------------- Save Data, Settings & Persistence ---------------- */
-var Da = "bbangrush_v2",
-  LEGACY_KEY = "bbangrush1",
-  ri = {
+const REGION_KEY = "bbangrush_region";
+const regionSaves = new Map();
+let activeRegion = DAEJEON_REGION;
+try {
+  activeRegion = REGIONS.find(region => region.id === localStorage.getItem(REGION_KEY)) ?? activeRegion;
+} catch {}
+
+var ri = {
     won: 0,
     best: 0,
     bestx: 0,
@@ -872,14 +847,16 @@ var Da = "bbangrush_v2",
     localScores: { main: [], extra: [] },
     localMarks: [],
     history: []
-  },
-  g4;
+  };
 
-function loadSave() {
+function loadSave(region) {
+  if (regionSaves.has(region.id)) return regionSaves.get(region.id);
+  let save;
   try {
-    const raw = localStorage.getItem(Da) || localStorage.getItem(LEGACY_KEY) || "{}";
+    const legacy = region.legacySaveKey;
+    const raw = localStorage.getItem(region.saveKey) || (legacy && localStorage.getItem(legacy)) || "{}";
     const parsed = JSON.parse(raw);
-    g4 = {
+    save = {
       ...structuredClone(ri),
       ...parsed,
       up: { ...ri.up, ...(parsed.up || {}) },
@@ -894,23 +871,25 @@ function loadSave() {
       history: Array.isArray(parsed.history) ? parsed.history : []
     };
   } catch {
-    g4 = structuredClone(ri);
+    save = structuredClone(ri);
   }
-  if (g4.bike) {
-    g4.won += 8e4;
-    g4.bike = g4.useBike = 0;
+  if (save.bike) {
+    save.won += 8e4;
+    save.bike = save.useBike = 0;
   }
-  g4.won = Math.max(0, Math.round(g4.won || 0));
+  save.won = Math.max(0, Math.round(save.won || 0));
+  if (!region.courses.main.settings[save.diff]) save.diff = ri.diff;
+  regionSaves.set(region.id, save);
+  return save;
 }
-loadSave();
 
-var p0 = g4,
+var p0 = loadSave(activeRegion),
   Pa,
   flushSave = () => {
     clearTimeout(Pa);
     p0.won = Math.max(0, Math.round(p0.won || 0));
     try {
-      localStorage.setItem(Da, JSON.stringify(p0));
+      localStorage.setItem(activeRegion.saveKey, JSON.stringify(p0));
     } catch {}
   },
   m2 = () => {
@@ -930,13 +909,14 @@ var K1 = n => Math.round(n).toLocaleString("ko-KR") + "원",
 function recordBreadBought(key, count = 1) {
   if (!key || !S1[key]) return;
   p0.dex[key] = (p0.dex[key] || 0) + count;
-  if (key === "soboro" && p0.dex.soboro >= 10) unlockAch("soboro10");
+  const achievement = activeRegion.collectionAchievement;
+  if (achievement?.product === key && p0.dex[key] >= achievement.count) unlockAch(achievement.id);
   m2();
 }
 
 function unlockAch(id) {
   if (p0.ach.includes(id)) return false;
-  const item = ACHIEVEMENTS.find(a => a.id === id);
+  const item = activeRegion.achievements.find(a => a.id === id);
   if (!item) return false;
   p0.ach.push(id);
   p0.won += item.reward;
@@ -1704,27 +1684,6 @@ var w6 = [
     "한눈팔다 넘어졌어요", "튀소가 기다려요"
   ],
   Ua = [[0, 1, 2, 3, 8, 5], [4, 7, 6, 0, 3, 9]],
-  SEED_RIVALS = {
-    main: [
-      { n: "은행동 튀소장인", d: 2, h: 35, t: 35, s: 118500 },
-      { n: "KTX 첫차러너", d: 1, h: 23, t: 23, s: 94200 },
-      { n: "갑천 타슈요정", d: 1, h: 23, t: 23, s: 86400 },
-      { n: "딸기시루 오픈런", d: 1, h: 22, t: 23, s: 78100 },
-      { n: "대전 빵순이", d: 0, h: 13, t: 13, s: 54300 }
-    ],
-    extra: [
-      { n: "서대전 가락국수", d: 2, h: 18, t: 18, s: 76200 },
-      { n: "신탄진 벚꽃러너", d: 1, h: 13, t: 13, s: 61800 },
-      { n: "대청호 물결", d: 0, h: 8, t: 8, s: 41200 }
-    ]
-  },
-  SEED_MARKS = [
-    { id: "seed1", l: 1, n: "튀소 원정대장", s: 145, o: 1.2, k: 1, msg: 4 },
-    { id: "seed2", l: 1, n: "첫차 민수", s: 410, o: -1.0, k: 0, msg: 3 },
-    { id: "seed3", l: 2, n: "부산 빵순이", s: 240, o: 0.8, k: 1, msg: 7 },
-    { id: "seed4", l: 3, n: "명란 지은", s: 310, o: -0.6, k: 1, msg: 6 },
-    { id: "seed5", l: 4, n: "캐리어 준", s: 190, o: 1.1, k: 0, msg: 5 }
-  ],
   Qt = !0,
   M9 = () => (p0.pid || ((p0.pid = [...crypto.getRandomValues(new Uint8Array(12))].map(n => n.toString(36).padStart(2, "0")).join("")), m2()), p0.pid);
 
@@ -1749,7 +1708,7 @@ var Q2 = {
   marks() {
     const grouped = {};
     const all = [
-      ...SEED_MARKS.map(m => [m.id, m.n, m.s, m.o, m.k, m.msg, 0, 0, m.l]),
+      ...activeRegion.marks.map(m => [m.id, m.n, m.s, m.o, m.k, m.msg, 0, 0, m.l]),
       ...(p0.localMarks || []).map(m => [m.id, m.n || p0.nick || "나", m.s, m.o, m.kind, m.msg, 0, 1, m.leg])
     ];
     for (let row of all) {
@@ -1761,7 +1720,7 @@ var Q2 = {
   },
   async top(course = "main") {
     const mine = (p0.localScores[course] || []).map(s => ({ ...s, me: true }));
-    const combined = [...SEED_RIVALS[course].map(s => ({ ...s, me: false })), ...mine]
+    const combined = [...(activeRegion.rivals[course] || []).map(s => ({ ...s, me: false })), ...mine]
       .sort((a, b) => b.s - a.s);
     const todayStr = new Date().toISOString().slice(0, 10);
     const todayList = combined.filter(x => !x.me || x.day === todayStr);
@@ -1920,48 +1879,24 @@ function za() {
 }
 
 /* ---------------- Course Splines & Legs ---------------- */
-var Mm = (n, e) => {
-    let t = [];
-    for (let s = 0; s < n.length; s++) {
-      let i = n[Math.max(0, s - 1)], r = n[Math.min(n.length - 1, s + 1)], o = Math.hypot(r[0] - i[0], r[1] - i[1]);
-      t.push([n[s][0] - ((r[1] - i[1]) / o) * e, n[s][1] + ((r[0] - i[0]) / o) * e]);
-    }
-    return t;
-  },
-  Sm = Mm([[184, -168], [107, -133], [81, -120], [24, -94], [-71, -50], [-81, -46], [-148, -14], [-156, -10], [-245, 31]], 9.7),
-  Ba = f0.sky[0][1] < f0.sky.at(-1)[1] ? f0.sky : [...f0.sky].reverse(),
-  t5 = Ba[0],
-  Va = Ba.at(-1),
-  wm = (141 - t5[1]) / (Va[1] - t5[1]),
-  fi = [
-    c0(u1, 0, 30), c0(u1, -4, 48), [201, -199], [190.5, -191.5], [176.5, -185.6], [172.4, -176.6],
-    [166.6, -168.6], [153, -164.8], [141, -159.8], [129.5, -154.6], [119, -149.8], ...Sm.slice(1),
-    [-250.2, 24.4], [-247.8, 35], [-246, 43], [t5[0] + 2, t5[1] + 6], [t5[0] + (Va[0] - t5[0]) * wm, 139],
-    [-206, 143.5], [-277, 175], [-267.5, 197], c0(I2, 5, 15.2), c0(I2, 0, 13.4)
-  ],
-  i5 = n => {
-    let e = new J4(n.map(s => new D(s[0], 0, s[1])), !1, "catmullrom", 0.12), t = Math.round(e.getLength() / 1.6);
-    return e.getSpacedPoints(t).map(s => [s.x, s.z]);
-  },
-  Tm = n => {
-    let e = [0];
-    for (let t = 1; t < n.length; t++) e.push(e[t - 1] + Math.hypot(n[t][0] - n[t - 1][0], n[t][1] - n[t - 1][1]));
-    return e;
-  },
-  Em = i5(fi),
-  Am = i5([...fi.slice(2, fi.findIndex(n => n[0] === -250.2)).reverse(), c0(u1, -4, 48), c0(u1, 0, 24), c0(u1, 0, 5)]),
-  Cm = i5([[338, 290.5], [180, 129], [25.8, -28.4], [17.6, -36.8], [2.2, -51.8], [-5.6, -60.6], [-155.2, -215.8], [-231, -291], c0(u2, u3 + 7, 8.6), c0(u2, u3, 4.6)]),
-  Rm = i5([[-85.7, 270], [-85.7, 176], [-85.7, 20], [-85.7, -128], [-85.7, -150], [-76, -152.4], [40, -152.4], [112, -153.6], [122, -160.5], [135, -163], [150, -164], [200, -168.6], [250, -176], c0(D4, -22, 11.5), c0(D4, -7, 9.4), c0(D4, 0, 4.6)]),
-  Im = i5([[600.8, 11], [448.8, 64.9], [90, 191], [74, 196.8], [64, 200], [58, 197], [51.6, 196], [43.6, 198], [37.5, 178], [24.5, 138.5], [4.6, 77.5], [-4.6, 47.6], [-14.2, 17.5], [-24, 0], [-46, -9], c0(d2, 0, 28), c0(d2, 0, 12), c0(d2, 0, 4.6)]),
-  Pm = i5([[617, -338.4], [557.4, -310.3], [449, -271], [345.2, -230.9], [225.6, -180.2], [209.3, -168.6], [90, -118.8], [74, -112.4], [66.4, -107.6], [62.8, -98.6], [56.5, -94.6], [46.4, -91], [37.4, -86.6], [40.8, -72], [53.2, -9], [53, 12], c0(R3, 2, 16), c0(R3, 0, 10), c0(R3, 0, 4.6)]),
-  x3 = {
-    1: { z: 0, p: Em, goal: "성심당 본점", near: "성심당 본점 앞", win: "본점 도착!", race: 1, bike: 0, tashu: [62, 330], at0: ["대전역 서광장", "Daejeon Station"] },
-    2: { z: 1, p: Cm, goal: "성심당 롯데점", near: "롯데백화점 1층", win: "롯데점 도착!", race: 1, bike: 1, tashu: [], at0: ["롯데백화점 앞", "Gyeryong-ro"] },
-    3: { z: 2, p: Rm, goal: "성심당 DCC점", near: "DCC 1층", win: "DCC점 도착!", race: 1, bike: 1, tashu: [], at0: ["엑스포시민광장", "Expo Plaza"] },
-    4: { z: 0, p: Am, goal: "성심당 대전역점", near: "대전역 안으로", win: "대전역 도착!", race: 0, bike: 0, tashu: [34, 250], at0: ["대전역 서광장", "Daejeon Station"] },
-    5: { z: 3, p: Im, goal: "서대전역 가상 지점", near: "서대전역 앞", win: "서대전역 도착!", race: 1, bike: 0, empty: 1, fic: 1, tashu: [70, 360], at0: ["서대전역 광장", "Seodaejeon Station"] },
-    6: { z: 4, p: Pm, goal: "신탄진역 가상 지점", near: "신탄진역 앞", win: "신탄진역 도착!", race: 1, bike: 1, fic: 1, tashu: [], at0: ["신탄진역 앞", "Sintanjin Station"] }
-  };
+const mapAnchors = {
+  point: c0, station: u1, bakery: I2, lotte: u2, lotteOffset: u3,
+  dcc: D4, westStation: d2, northStation: R3, bridge: f0.sky
+};
+const x3 = Object.assign({}, ...REGIONS.map(region => region.createLegs?.(mapAnchors) ?? region.legs));
+for (const leg of Object.values(x3)) {
+  const spline = new J4(leg.p.map(([x, z]) => new D(x, 0, z)), false, "catmullrom", 0.12);
+  leg.p = spline.getSpacedPoints(Math.max(1, Math.round(spline.getLength() / 1.6))).map(point => [point.x, point.z]);
+}
+function Tm(points) {
+  const distances = [0];
+  for (let index = 1; index < points.length; index++) {
+    distances.push(distances[index - 1] + Math.hypot(
+      points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]
+    ));
+  }
+  return distances;
+}
 
 for (let n in x3) (Yn[x3[n].z] ||= []).push(x3[n].p);
 var n5 = {};
@@ -2138,6 +2073,7 @@ var w9 = class {
     this.o = e;
     this.leg = e.leg;
     this.L = x3[e.leg];
+    this.returning = Boolean(this.L.returnLeg);
     this.ld = e.leg > 1 && !this.L.empty;
     this.P = n5[e.leg];
     let t = e3(this.P, 1.5);
@@ -2234,9 +2170,9 @@ var w9 = class {
     let e = r0("div", "tl", "", T1);
     this.uR = this.L.race
       ? r0("div", "rank", "<b>1</b><i>/6</i>", e)
-      : r0("div", "box", '<div class="bx"><span>빵 상태</span><b id="okv">100%</b></div><div class="bar"><i id="okb"></i></div><em>부딪히면 빵이 눌립니다</em>', e);
+      : r0("div", "box", `<div class="bx"><span>${activeRegion.item} 상태</span><b id="okv">100%</b></div><div class="bar"><i id="okb"></i></div><em>부딪히면 상태가 나빠집니다</em>`, e);
     this.uL = this.L.race ? r0("div", "rl" + (this.ld ? " sm" : ""), "", e) : null;
-    this.ld && this.L.race && r0("div", "okm", '빵 상태 <b id="okv">100%</b><div class="bar"><i id="okb"></i></div>', e);
+    this.ld && this.L.race && r0("div", "okm", `${activeRegion.item} 상태 <b id="okv">100%</b><div class="bar"><i id="okb"></i></div>`, e);
     this.okvEl = e.querySelector("#okv");
     this.okbEl = e.querySelector("#okb");
 
@@ -2246,7 +2182,7 @@ var w9 = class {
     let t = r0(
       "div",
       "tr",
-      `<div class="tr-card"><div class="clk"><small>${this.o.practice ? "조작 연습 · 경과 시간" : (this.L.fic ? "기차" : "KTX") + " 출발까지"}</small><b></b></div><div class="goal"><em>${this.leg === 4 ? "돌아가기" : "도착지"}</em><span>${this.L.goal}</span><b></b></div><div class="cn"><span>빵 쿠폰</span><b>0</b></div></div>`,
+      `<div class="tr-card"><div class="clk"><small>${this.o.practice ? "조작 연습 · 경과 시간" : D0.course.departure + " 출발까지"}</small><b></b></div><div class="goal"><em>${this.returning ? "돌아가기" : "도착지"}</em><span>${this.L.goal}</span><b></b></div><div class="cn"><span>쿠폰</span><b>0</b></div></div>`,
       T1
     );
     this.uT = t.querySelector(".clk b");
@@ -2406,7 +2342,7 @@ var w9 = class {
       pe(s.x - Math.sin(this.h) * 0.5, s.y + 0.35, s.z - Math.cos(this.h) * 0.5, Math.sin(this.h) * this.v * 0.55, 0.2, Math.cos(this.h) * this.v * 0.55, le.b, 2);
     }
 
-    let h = (l ? Math.min(23, this.vB * 1.38) : p ? this.vB : this.vR) * (c ? 1.05 : 1) * (this.leg === 4 ? 0.97 : 1),
+    let h = (l ? Math.min(23, this.vB * 1.38) : p ? this.vB : this.vR) * (c ? 1.05 : 1) * (this.returning ? 0.97 : 1),
       u = a > 0 ? h * Math.min(1, a) : a < 0 ? -1.6 : 0,
       d = u > this.v ? (l ? 34 : this.bike ? 8.5 : 13) : a < 0 ? 24 : 9;
     this.v += Math.max(-d * e, Math.min(d * e, u - this.v));
@@ -2592,7 +2528,7 @@ var w9 = class {
     A > 45 && (this.near = ai(i, s.x, s.z)[0]);
     let I = i.len - i.s[T] + Math.max(0, A - 3);
     this.rem = I;
-    !this.done && I < 4.2 + (this.leg === 4 ? 1 : 0) && this.finish();
+    !this.done && I < 4.2 + (this.returning ? 1 : 0) && this.finish();
     T > (this.pn ?? -9) + 2 ? ((this.pn = T), (this.pt = 0)) : !r && !this.done && (this.pt = (this.pt || 0) + e);
 
     let b = !r && !this.done && !(this.down > 0) && this.pt > 4 && (A > 7 || (a > 0 && Math.abs(this.v) < 3) || (this.pt > 9 && A > 3));
@@ -2723,7 +2659,7 @@ var w9 = class {
       }
     } else if (this.tm <= 0 && !this.sent) {
       this.sent = 1;
-      this.o.fail("기차가 떠났습니다");
+      this.o.fail(`${D0.course.departure}${D0.course.departure === "여객선" ? "이" : "가"} 떠났습니다`);
     }
   }
   finish() {
@@ -2953,12 +2889,51 @@ g2.add(x4, x4.target, new Pe("#ffeed6", "#7a5636", 1.05));
 var zm = { ex: 1.16, bloom: 0.24, sat: 1.12, tint: [1.02, 1, 0.965], lift: [0.012, 0.006, 0.004] },
   E1 = null;
 
+function productGeometry(key) {
+  const { model, c: color } = S1[key];
+  if (!model) return re(key);
+  const shape = new A0().set(color, { r: 0.62 });
+  switch (model) {
+    case "citrus":
+    case "hallabong":
+      shape.ball(0, 0.042, 0, 0.052, 0.043, 0.052, 14);
+      if (model === "hallabong") shape.ball(0, 0.079, 0, 0.024, 0.022, 0.023, 10);
+      shape.set("#38844e", { r: 0.76 }).ball(0.015, model === "hallabong" ? 0.1 : 0.081, 0, 0.027, 0.005, 0.011, 9);
+      break;
+    case "riceCake":
+      shape.ball(0, 0.035, 0, 0.052, 0.037, 0.048, 14);
+      shape.set("#56303b", { r: 0.9 });
+      for (let index = 0; index < 10; index++) {
+        const angle = index * Math.PI * 0.2;
+        shape.ball(Math.cos(angle) * 0.036, 0.048, Math.sin(angle) * 0.033, 0.01, 0.008, 0.009, 7);
+      }
+      break;
+    case "flowerCake":
+      shape.cyl(0, 0.026, 0, 0.039, 0.045, 0.04, 10);
+      for (let index = 0; index < 5; index++) {
+        const angle = index * Math.PI * 0.4;
+        shape.ball(Math.cos(angle) * 0.028, 0.024, Math.sin(angle) * 0.028, 0.024, 0.019, 0.024, 9);
+      }
+      shape.set("#f6d58c").ball(0, 0.046, 0, 0.013, 0.005, 0.013, 8);
+      break;
+    case "parcel":
+      shape.rbox(0, 0.045, 0, 0.16, 0.087, 0.125, 0.009)
+        .set("#fff0cb").box(0, 0.09, 0, 0.029, 0.006, 0.127).box(0, 0.09, 0, 0.161, 0.006, 0.027);
+      break;
+    case "mochi":
+      shape.set("#faf0df").ball(0, 0.034, 0, 0.058, 0.036, 0.052, 14)
+        .set("#ed9241").ball(0, 0.066, 0, 0.022, 0.008, 0.022, 10);
+      break;
+  }
+  return shape.build();
+}
+
 function z4() {
   if (E1) return E1;
   g2.environment = xn.fromScene(new T9(), 0.04).texture;
   g2.environmentIntensity = 0.42;
   E1 = { b: {}, crowd: new oe(70, g2) };
-  for (let i of l4) E1.b[i] = new R1(re(i), i === "soboro" || i === "chive" ? 260 : 170, g2);
+  for (let i of l4) E1.b[i] = new R1(productGeometry(i), i === "soboro" || i === "chive" ? 260 : 170, g2);
   E1.tray = new R1(new A0().set("#8a5a30", { r: 0.6 }).rbox(0, 0, 0, 0.62, 0.035, 0.46, 0.015).set("#a8713e", { r: 0.6 }).box(0, 0.03, 0.22, 0.62, 0.04, 0.025).box(0, 0.03, -0.22, 0.62, 0.04, 0.025).box(0.3, 0.03, 0, 0.025, 0.04, 0.44).box(-0.3, 0.03, 0, 0.025, 0.04, 0.44).build(), 30, g2);
   E1.cash = new R1(new A0().set("#6fae5c", { r: 0.7 }).rbox(0, 0.02, 0, 0.3, 0.04, 0.15, 0.008).set("#f2efe0", { r: 0.7 }).box(0, 0.042, 0, 0.06, 0.004, 0.152).build(), 400, g2);
   E1.coin = new R1(new A0().set("#ffc93c", { r: 0.3, me: 0.7 }).cyl(0, 0, 0, 0.09, 0.09, 0.03, 14).build(), 80, g2);
@@ -3413,7 +3388,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       this.o = e;
       this.br = e.br;
       this.B = h3[e.br];
-      this.hq = e.br !== "stn";
+      this.hq = !this.B.interior.station;
       this.ks = Object.keys(e.list).filter(t => Un(e.br, t));
       this.tm = e.time;
       this.list = e.list;
@@ -3430,7 +3405,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       F4("shop");
       d4("in");
       D9();
-      for (let t = 0; t < { hq: 13, lotte: 10, dcc: 11, stn: 5, sdj: 9, stj: 11 }[e.br]; t++) {
+      for (let t = 0; t < this.B.interior.crowd; t++) {
         let s = this.spawn(), i = M1(this.tb);
         s.x = i.x + x0(-1, 1);
         s.z = i.z + 1.15 + x0(0, 0.3);
@@ -3443,9 +3418,9 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       this.me.cam(0, this.r, { snap: 1, d: this.hq ? 1 : 0.86 });
     }
     build() {
-      let e = this.br, t = this.hq, s = e === "hq" || e === "dcc" || e === "stj",
-        i = { hq: 23, lotte: 20, dcc: 23, stn: 17, sdj: 20, stj: 23 }[e],
-        r = (this.r = new o5(i, t ? (s ? 15 : 14) : 11.5, { h: t ? 3.4 : 2.1, wall: { hq: "#f3e3c3", lotte: "#f4f1ec", dcc: "#e3ecdf", stn: "#eef1f2", sdj: "#efe6d6", stj: "#f8e6ea" }[e] })),
+      const { width: i, depth, wide: s, wall, accent, sign, subtitle, signSize, space, extraPlants } = this.B.interior;
+      const t = this.hq;
+      const r = (this.r = new o5(i, depth, { h: t ? 3.4 : 2.1, wall })),
         o = r.G;
       this.tb = [];
       let a = (x, g, m, _, y = 2.5) => { A9(o, x, g, m, y); r.block(x, g, y, 1.3); this.tb.push({ x, z: g, k: m, n: _, w: y, cap: _, hold: 0 }); },
@@ -3488,9 +3463,9 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
         o.set("#2a1810", { r: 0.5 }).rbox(0, 2.4, h + 0.1, 6.2, 1.35, 0.12, 0.05);
         o.set("#c9a45a", { r: 0.3, me: 0.8 }).rbox(0, 2.4, h + 0.07, 6.4, 1.55, 0.1, 0.05);
         r.sign(
-          p1({ hq: "성심당", lotte: "성심당 롯데점", dcc: "성심당 DCC점", sdj: "성심당 서대전역점", stj: "성심당 신탄진역점" }[e], {
-            w: 1400, h: 300, size: e === "hq" ? 190 : 150, fg: "#fff0cf", space: e === "hq" ? 34 : 10, y: 125,
-            sub: { hq: "갓 구운 빵, 오늘도 줄이 깁니다", lotte: "야끼소바빵은 여기에만 있습니다", dcc: "말차순크림빵과 초코메론빵은 여기에만 있습니다", sdj: "가상 지점 · 가락국수빵은 상상 속에만 있습니다", stj: "가상 지점 · 벚꽃크림빵은 상상 속에만 있습니다" }[e],
+          p1(sign ?? this.B.n, {
+            w: 1400, h: 300, size: signSize ?? 150, fg: "#fff0cf", space: space ?? 10, y: 125,
+            sub: subtitle,
             ss: 46, sy: 252, sfg: "#e8c06a"
           }),
           5.9, 1.26, 0, 2.4, h + 0.17, 0, 1
@@ -3506,12 +3481,12 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
         j3(o, -u + 0.8, h + 0.9, 1.1);
         j3(o, u - 0.9, -h - 1.3, 1.1);
         j3(o, -u + 0.8, -h - 3.1);
-        let x = { hq: "#a8261e", lotte: "#8a1f2c", dcc: "#3f6b32", sdj: "#2a5f9e", stj: "#c25a7c" }[e], g = -h - 1.1;
+        const x = accent, g = -h - 1.1;
         o.set(x, { r: 0.95 }).box(this.door[0], 0.012, g, 2.6, 0.02, 1.9);
         o.set("#e8c06a", { r: 0.9 }).box(this.door[0], 0.016, g, 2.3, 0.02, 1.6).set(x, { r: 0.95 }).box(this.door[0], 0.02, g, 2.2, 0.02, 1.5);
-        if (e === "dcc") for (let [m, _] of [[u - 0.9, h + 0.9], [-u + 0.8, 0]]) j3(o, m, _, 1.3);
+        if (extraPlants) for (let [m, _] of [[u - 0.9, h + 0.9], [-u + 0.8, 0]]) j3(o, m, _, 1.3);
       } else {
-        r.sign(p1("성심당 대전역점", { w: 1600, h: 220, size: 150, fg: "#fff0cf", bg: "#2a1810" }), 6, 0.82, -2, 1.55, h + 0.06);
+        r.sign(p1(this.B.n, { w: 1600, h: 220, size: 150, fg: "#fff0cf", bg: "#2a1810" }), 6, 0.82, -2, 1.55, h + 0.06);
         j3(o, -7.7, -4.9);
         j3(o, 7.6, 5);
         o.set("#2a5f9e", { r: 0.9 }).box(this.door[0], 0.012, 4.9, 2.4, 0.02, 1.4);
@@ -3554,7 +3529,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       T1.innerHTML = "";
       T1.className = "hud shop";
       this.uL = r0("div", "slip", "", T1);
-      let e = r0("div", "tr", `<div class="clk"><small>${this.B.fic ? "기차" : "KTX"} 출발까지</small><b></b></div>`, T1);
+      let e = r0("div", "tr", `<div class="clk"><small>${D0.course.departure} 출발까지</small><b></b></div>`, T1);
       this.uT = e.querySelector("b");
       this.uK = e.firstChild;
       r0("div", "where", `<b>${this.B.n}</b><i>${this.B.area}</i>`, T1);
@@ -3562,7 +3537,8 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       this.uW = t.querySelector("i");
       this.uWb = t;
       this.slip();
-      this.tip = r0("div", "tip", je ? "진열대 옆에 서면 필요한 빵을 저절로 집습니다" : `${m4("W", "A", "S", "D")} 이동 ${m4("Shift")} 빨리 걷기 · 진열대 옆에 서면 필요한 빵을 집습니다`, T1);
+      const tip = `진열대 옆에 서면 필요한 ${activeRegion.item}${eulReul(activeRegion.item)} 집습니다`;
+      this.tip = r0("div", "tip", je ? tip : `${m4("W", "A", "S", "D")} 이동 ${m4("Shift")} 빨리 걷기 · ${tip}`, T1);
       this.tipTid = setTimeout(() => this.tip && this.tip.classList.add("out"), 9e3);
     }
     slip() {
@@ -3579,7 +3555,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
             return `<li class="${p >= f ? "ok" : ""}"><u style="background:${S1[a].c}"></u>${S1[a].n}${this.B.only.includes(a) ? '<em class="on">한정</em>' : ""}<b>${p}/${f}</b></li>`;
           })
           .join(""),
-        r = j8(this.br),
+        r = D0.course.steps.flatMap(step => step.store ? [step.store] : []),
         o = r
           .slice(r.indexOf(this.br) + 1)
           .map(a => {
@@ -3588,7 +3564,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
           })
           .join("");
       const pct = t > 0 ? Math.min(1, s / t) : 1;
-      this.uL.innerHTML = `<h3>여기서 살 빵<span class="badge-mini">${s}/${t}</span></h3><div class="slip-prog"><i style="transform:scaleX(${pct})"></i></div><ul>${i || "<li>필요한 빵이 없습니다</li>"}</ul>${o ? `<div class="oth">다음 지점${o}</div>` : ""}<p>${this.me.c.length ? "쟁반에 " + this.me.c.length + "개 · <em>계산해야 내 빵</em>" : s >= t ? "여기 빵은 다 샀어요!" : "빵을 골라 주세요"}</p>`;
+      this.uL.innerHTML = `<h3>여기서 살 ${activeRegion.item}<span class="badge-mini">${s}/${t}</span></h3><div class="slip-prog"><i style="transform:scaleX(${pct})"></i></div><ul>${i || `<li>필요한 ${activeRegion.item}이 없습니다</li>`}</ul>${o ? `<div class="oth">다음 지점${o}</div>` : ""}<p>${this.me.c.length ? "쟁반에 " + this.me.c.length + "개 · <em>계산해야 내 빵</em>" : s >= t ? "이곳의 주문을 다 채웠어요!" : `${activeRegion.item}${eulReul(activeRegion.item)} 골라 주세요`}</p>`;
       this.hv = s;
       this.tot = t;
     }
@@ -3638,7 +3614,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       i.gt = (i.gt || 0) - e;
       for (let o of this.tb) {
         o.pop = Math.max(0, (o.pop || 0) - e * 3);
-        let a = Math.min(o.n, J3[o.k]);
+        let a = Math.min(o.n, J3[o.k] ?? 24);
         for (let d = 0; d < a; d++) {
           let [x, g, m] = l5(o.x, o.z, d, o.k);
           s.b[o.k].put(x, g + (o.pop ? Math.sin(o.pop * 3.14) * 0.12 : 0), m, o.k === "baguette" ? 0.12 : d * 1.7 * (o.k === "siru" || o.k === "roll" ? 0 : 1), k4(o.k) * 0.92);
@@ -3740,7 +3716,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
         let o = this.ex, a = Math.hypot(i.x - o.x, i.z - o.z) < 1.2 && !r;
         this.gf = a ? (this.gf || 0) + e : 0;
         K3(o.x, o.z, 2.6, 1.5, a ? L9 : ci, Math.min(1, this.gf / 0.7));
-        G1.put("ex", `<b>나가기</b><i>${this.br === "stj" ? "기차를 타러" : "다음 지점으로"}</i>`, o.x, 1.2, o.z, "tb nd");
+        G1.put("ex", `<b>나가기</b><i>${this.o.exitLabel ?? "다음 지점으로"}</i>`, o.x, 1.2, o.z, "tb nd");
         this.gf > 0.7 && this.out();
       }
       if (this.gate) {
@@ -3772,7 +3748,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
         this.done > 1.5 && !this.sent && ((this.sent = 1), this.o.end({ got: this.got, time: this.tm }));
       } else if (this.tm <= 0 && !this.sent) {
         this.sent = 1;
-        this.o.fail("기차가 떠났습니다");
+        this.o.fail(`${D0.course.departure}${D0.course.departure === "여객선" ? "이" : "가"} 떠났습니다`);
       }
     }
     paid() {
@@ -3802,7 +3778,7 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
       let e = this.tot - this.hv;
       this.done = 0.001;
       this.me.c = [];
-      H2(e ? `${this.br === "stj" ? "기차를 타러!" : "다음 지점으로!"}<small>${e}개를 못 샀습니다</small>` : `${this.B.s} 완료!`, "go", 1500);
+      H2(e ? `${this.o.exitLabel ? this.o.exitLabel + "!" : "다음 지점으로!"}<small>${e}개를 못 샀습니다</small>` : `${this.B.s} 완료!`, "go", 1500);
       N0("unlock");
     }
     leave() {
@@ -4369,27 +4345,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
   };
 
 /* ---------------- Stages, Menu, Modals & Upgraded Features ---------------- */
-var z9 = [
-    { n: "여유", t: 640, l: { soboro: 3, chive: 2, echo: 1, yaki: 2, melon: 2, matcha: 1, gift: 1 }, k: 0.8 },
-    { n: "보통", t: 480, l: { soboro: 4, chive: 3, echo: 2, baguette: 2, yaki: 3, olive: 2, matcha: 3, melon: 2, siru: 1, gift: 1 }, k: 1 },
-    { n: "급행", t: 390, l: { soboro: 6, chive: 4, echo: 3, baguette: 3, yaki: 4, olive: 3, matcha: 4, melon: 4, roll: 1, siru: 1, gift: 2 }, k: 1.5 }
-  ],
-  Ja = [
-    { n: "여유", t: 330, l: { soboro: 2, noodle: 2, honam: 1, cherry: 2, lake: 1 }, k: 0.8 },
-    { n: "보통", t: 250, l: { soboro: 3, noodle: 3, honam: 2, cherry: 3, lake: 2 }, k: 1 },
-    { n: "급행", t: 205, l: { soboro: 4, noodle: 4, honam: 3, cherry: 4, lake: 3 }, k: 1.5 }
-  ],
-  ja = [0, 0.19, 0.27, 0.48, 0.72],
-  O4 = [
-    { n: "대전역", k: "달리기", z: 0, s: "여섯 명이 본점까지 달립니다. 부스터와 타슈로 먼저 도착하세요.", c: () => [c0(u1, 17, 47), c0(u1, 0, 6), 2.1, 7.5] },
-    { n: "성심당 본점", k: "빵 고르기", z: 0, s: "튀김소보로와 부추빵, 본점에만 있는 보문산메아리와 명란바게트.", c: () => [c0(I2, 5.5, 17.6), c0(I2, -1.5, 5), 1.9, 5] },
-    { n: "롯데백화점", k: "타슈 + 빵", z: 1, s: "계룡로를 달려 롯데점으로. 야끼소바빵과 올리브샌드위치.", c: () => [c0(u2, u3 - 9, 13.5), c0(u2, u3 + 12, 0), 2, 8] },
-    { n: "DCC", k: "타슈 + 빵", z: 2, s: "엑스포다리로 갑천을 건너 DCC점으로. 말차순크림빵, 초코메론빵, 딸기시루.", c: () => [[-82, 158], [-87, -60], 2.6, 15] },
-    { n: "대전역점", k: "돌아가기", z: 0, s: "빵이 눌리지 않게 돌아와 튀소세트까지 사고 KTX를 탑니다.", c: () => [c0(u1, -26, 30), c0(u1, -2, 0), 2.6, 6.5] },
-    { n: "빵 타이쿤", k: "내 빵집", z: 0, s: "번 돈으로 대전역점에 내 빵집을 열고 넓혀 갑니다.", c: () => [c0(u1, 10, 24), c0(u1, 2, 0), 2.2, 4.5] },
-    { n: "번외편", k: "가상 지점", x: 1, z: 3, s: "서대전역과 신탄진역에는 성심당이 없습니다. 있다면 어떨까 상상한 두 곳입니다.", c: () => [c0(d2, 13, 46), c0(d2, 1, 0), 2.1, 7] }
-  ],
-  O2 = null, a2 = null, H1 = 0, d5 = !1, et = 0, Xm = 0, tt = null, D0 = null, m5 = 0, k9 = !0, qm = 0,
+var O2 = null, a2 = null, H1 = 0, d5 = !1, et = 0, Xm = 0, tt = null, D0 = null, m5 = 0, k9 = !0, qm = 0,
   $m = [
     ["shoes", "운동화", "달리기가 빨라집니다", 25e3, 4],
     ["bag", "보온 가방", "부딪혀도 빵이 덜 눌립니다", 18e3, 4],
@@ -4425,15 +4381,17 @@ function st() {
   $3.className = "scr station";
   $3.scrollTop = 0;
 
+  const region = activeRegion;
+  $3.dataset.region = region.id;
   const frame = r0("main", "station-frame", "", $3);
   const header = r0("header", "station-header", "", frame);
-  r0("div", "station-brand", '<img src="./assets/favicon.svg" width="38" height="38" alt=""><span>빵러쉬 대전</span>', header);
+  r0("div", "station-brand", '<img src="./assets/favicon.svg" width="38" height="38" alt=""><span>빵러쉬</span>', header);
   const nav = r0("nav", "station-nav", "", header);
   nav.setAttribute("aria-label", "게임 메뉴");
   let shopButton;
   for (const [icon, label, action] of [
-    ["rank", "순위표", () => Qa(H1 === 6 ? 1 : 0)],
-    ["dex", "빵 도감", openBreadDex],
+    ["rank", "순위표", () => Qa(region.stops[H1]?.course ?? "main")],
+    ["dex", region.shopMenu, openBreadDex],
     ["ach", "스탬프", openStampBook],
     ["shop", "장비", Ym],
     ["set", "설정", openSettings]
@@ -4443,29 +4401,41 @@ function st() {
   }
   const wallet = r0("div", "station-wallet", "<span>내 지갑</span><b></b>", header);
 
+  const picker = r0("div", "region-picker", "<span>지역 선택</span>", frame);
+  const regionButtons = r0("div", "region-buttons", "", picker);
+  regionButtons.setAttribute("role", "group");
+  regionButtons.setAttribute("aria-label", "지역 선택");
+  for (const destination of REGIONS) {
+    const option = d1("region-option", destination.name, regionButtons, () => selectRegion(destination));
+    option.dataset.region = destination.id;
+    option.setAttribute("aria-pressed", destination === region);
+  }
+
   const hero = r0("section", "station-hero", "", frame);
-  const welcome = r0("div", "station-welcome", '<p class="station-kicker">대전역에서 출발하는 3D 빵지순례</p><h1>빵러쉬 <span>대전</span></h1><p class="station-intro">대전 골목을 달려 성심당 빵을 모으고,<br>열차가 떠나기 전에 역으로 돌아오세요.</p>', hero);
+  const welcome = r0("div", "station-welcome", `<p class="station-kicker">${region.kicker}</p><h1><span class="station-title-main">${region.title}</span> <span class="station-title-region">${region.name}</span></h1><p class="station-intro">${region.intro}</p>`, hero);
   const actions = r0("div", "station-actions", "", welcome);
   const start = d1("station-start", '<span></span><span aria-hidden="true">→</span>', actions, () => E6(H1));
   d1("station-practice", "조작 연습", actions, openPractice);
   const cover = r0("img", "station-cover", void 0, hero);
   Object.assign(cover, {
-    src: "./assets/daejeon-bakery.webp",
-    alt: "빵 봉투를 든 러너가 대전의 빵집 앞에서 열차를 향해 달리는 모습",
+    src: region.cover,
+    alt: region.coverAlt,
     width: 1200,
     height: 800
   });
 
   const grid = r0("div", "station-grid", "", frame);
-  const route = r0("section", "station-card station-route", '<h2>빵지순례 노선</h2>', grid);
+  const route = r0("section", "station-card station-route", `<h2>${region.routeTitle}</h2>`, grid);
   const track = r0("ol", "station-track", "", route);
-  const sideTrips = r0("div", "station-side-trips", "", route);
+  const mainStopCount = region.stops.filter(stop => !stop.mode && !stop.secondary).length;
+  track.style.setProperty("--station-stops", mainStopCount);
+  const sideTrips = region.stops.some(stop => stop.mode || stop.secondary) ? r0("div", "station-side-trips", "", route) : null;
   const info = r0("p", "station-route-info", "", route);
   info.setAttribute("aria-live", "polite");
-  const stops = O4.map((stage, index) => {
-    const main = index < 5;
+  const stops = region.stops.map((stage, index) => {
+    const main = !stage.mode && !stage.secondary;
     const grade = p0.grades[index];
-    const icon = main ? index + 1 : index === 5 ? DOCK_ICONS.shop : DOCK_ICONS.rank;
+    const icon = main ? index + 1 : stage.mode === "tycoon" ? DOCK_ICONS.shop : DOCK_ICONS.rank;
     return d1(main ? "station-stop" : "station-side-trip",
       `<span class="station-marker" aria-hidden="true">${icon}</span><span class="station-stop-text"><b>${stage.n}</b><small>${stage.k}</small></span>${"SABC".split("").includes(grade) ? `<span class="station-grade" aria-label="최고 ${grade} 등급">${grade}</span>` : ""}`,
       main ? r0("li", "", "", track) : sideTrips,
@@ -4488,19 +4458,18 @@ function st() {
     }));
     return () => controls.forEach((button, index) => button.setAttribute("aria-pressed", getValue() === options[index][0]));
   };
-  const syncDifficulty = optionGroup("난이도", z9.map((config, index) => [index, config.n]), () => p0.diff, value => { p0.diff = value; });
+  const syncDifficulty = optionGroup("난이도", region.courses.main.settings.map((config, index) => [index, config.n]), () => p0.diff, value => { p0.diff = value; });
   const syncTime = optionGroup("시간대", Object.entries(f9).map(([key, config]) => [key, config.n]), () => p0.tod, value => { p0.tod = value; });
-  const list = r0("details", "station-checklist", '<summary>빵 심부름 목록</summary>', ticket);
+  const list = r0("details", "station-checklist", `<summary>${region.item} 심부름 목록</summary>`, ticket);
   const breads = r0("div", "", "", list);
   const ticketStart = d1("station-ticket-start", "", ticket, () => E6(H1));
 
   function syncSelection() {
-    const stage = O4[H1];
-    const isTycoon = H1 === 5;
-    const isExtra = Boolean(stage.x);
+    const stage = region.stops[H1];
+    const isTycoon = stage.mode === "tycoon";
     stops.forEach((button, index) => button.setAttribute("aria-pressed", index === H1));
     info.textContent = stage.s;
-    start.firstElementChild.textContent = isTycoon ? "내 빵집 열기" : isExtra ? "번외편 출발" : H1 === 0 ? "대전역에서 출발" : `${stage.n}부터 시작`;
+    start.firstElementChild.textContent = stage.label ?? `${stage.n}부터 시작`;
     ticketStart.textContent = isTycoon ? "빵집으로 이동" : "이 여정 시작";
     ticket.querySelector(".station-ticket-head span").textContent = stage.n;
     choices.hidden = list.hidden = isTycoon;
@@ -4510,10 +4479,11 @@ function st() {
       ticketContent.innerHTML = `<div class="station-ticket-stat"><span>누적 매출</span><b>${K1(shop?.tot || 0)}</b></div><p>${shop ? "하던 빵집에서 이어서 영업하세요." : "지갑에 있는 돈으로 빵집을 운영해 보세요."}</p>`;
       return;
     }
-    const trip = (isExtra ? Ja : z9)[p0.diff];
+    const course = region.courses[stage.course];
+    const trip = course.settings[p0.diff];
     const count = Object.values(trip.l).reduce((sum, value) => sum + value, 0);
-    const best = isExtra ? p0.bestx : p0.best;
-    ticketContent.innerHTML = `<div class="station-ticket-stat"><span>열차 출발까지</span><b>${Ke(trip.t * (1 - (ja[H1] || 0)))}</b></div><p>전체 주문 ${count}개 · ${isExtra ? "가상 지점 2곳" : "성심당 4개 지점"}${best ? ` · 최고 보상 ${K1(best)}` : ""}</p>`;
+    const best = stage.course === "extra" ? p0.bestx : p0.best;
+    ticketContent.innerHTML = `<div class="station-ticket-stat"><span>${course.departure} 출발까지</span><b>${Ke(trip.t * stage.time)}</b></div><p>전체 주문 ${count}개 · ${course.storeDescription}${best ? ` · 최고 보상 ${K1(best)}` : ""}</p>`;
     breads.innerHTML = Object.entries(trip.l).map(([key, amount]) => `<div><span>${S1[key].n}</span><b>${amount}개</b></div>`).join("");
     syncDifficulty();
     syncTime();
@@ -4530,12 +4500,30 @@ function st() {
     syncSelection();
   };
   refreshMenuRight();
-  r0("footer", "station-footer", "비공식 팬 게임 · 지도 자료 © OpenStreetMap contributors", frame);
+  r0("footer", "station-footer", region.footer, frame);
+}
+
+function selectRegion(region) {
+  if (activeRegion === region || tt || a2 || !$3.classList.contains("station")) return;
+  flushSave();
+  activeRegion = region;
+  p0 = loadSave(region);
+  D0 = null;
+  H1 = 0;
+  try { localStorage.setItem(REGION_KEY, region.id); } catch {}
+  applyGraphicsQuality(p0.qual);
+  _9(Boolean(p0.mute));
+  fpsEl.style.display = p0.showFps ? "block" : "none";
+  Q2.marks();
+  st();
+  $3.querySelector(`.region-option[data-region="${region.id}"]`)?.focus({ preventScroll: true });
 }
 
 function openPractice() {
   const [panel, close] = openModal("조작 연습", { cls: "sm" });
-  r0("p", "lead", "대전역에서 성심당 본점까지 시간 제한 없이 달려 보세요. 연습 플레이는 지갑, 순위, 스탬프에 반영되지 않습니다.", panel);
+  const course = activeRegion.courses.main;
+  const goal = x3[course.steps[0].leg].goal;
+  r0("p", "lead", `${course.start}에서 ${goal}까지 시간 제한 없이 달려 보세요. 연습 플레이는 지갑, 순위, 스탬프에 반영되지 않습니다.`, panel);
   r0("div", "set-sec practice-keys", je
     ? "왼쪽 조이스틱으로 이동하고, 오른쪽 버튼으로 달리거나 점프하세요."
     : `${m4("W", "A", "S", "D")} 이동 · ${m4("Shift")} 질주<br>${m4("Space")} 점프 · ${m4("E")} 부스터`, panel);
@@ -4571,13 +4559,15 @@ function Ym() {
 
 /* ---------------- NEW: Bread Encyclopedia Modal (빵 도감) ---------------- */
 function openBreadDex() {
-  const [panel] = openModal("성심당 빵 도감", { cls: "wide" });
-  const collected = l4.filter(k => (p0.dex[k] || 0) > 0).length;
-  r0("div", "dex-meta", `<span>수집한 빵</span><b>${collected} / ${l4.length}</b>`, panel);
+  const { products, lore: loreByProduct, item, dexTitle } = activeRegion;
+  const keys = Object.keys(products);
+  const [panel] = openModal(dexTitle, { cls: "wide" });
+  const collected = keys.filter(k => (p0.dex[k] || 0) > 0).length;
+  r0("div", "dex-meta", `<span>수집한 ${item}</span><b>${collected} / ${keys.length}</b>`, panel);
   const filters = r0("div", "dex-filters", "", panel);
   const search = r0("input", "dex-search", void 0, filters);
   search.type = "search";
-  search.placeholder = "빵 이름 또는 지점 검색";
+  search.placeholder = `${item} 이름 또는 지점 검색`;
   search.setAttribute("aria-label", search.placeholder);
   const tabs = r0("div", "tabs dex-tabs", "", filters);
   let active = "all";
@@ -4596,8 +4586,8 @@ function openBreadDex() {
     });
     grid.replaceChildren();
     const query = normalize(search.value);
-    for (const key of l4) {
-      const bread = S1[key], lore = BREAD_LORE[key];
+    for (const key of keys) {
+      const bread = products[key], lore = loreByProduct[key];
       const count = Number(p0.dex[key]) || 0;
       if ((active === "owned" && !count) || (active === "missing" && count)) continue;
       if (query && ![bread.n, lore.branch].some(value => normalize(value).includes(query))) continue;
@@ -4608,7 +4598,7 @@ function openBreadDex() {
         grid
       );
     }
-    results.textContent = grid.childElementCount ? `빵 ${grid.childElementCount}종` : "조건에 맞는 빵이 없어요.";
+    results.textContent = grid.childElementCount ? `${item} ${grid.childElementCount}종` : `조건에 맞는 ${item}이 없어요.`;
   }
   search.addEventListener("input", render);
   render();
@@ -4616,14 +4606,15 @@ function openBreadDex() {
 
 /* ---------------- NEW: Stamp Book / Achievements Modal (스탬프 투어) ---------------- */
 function openStampBook() {
-  const [panel] = openModal("빵지순례 스탬프 투어", {
+  const [panel] = openModal(`${activeRegion.name} 스탬프 투어`, {
     cls: "wide",
     onClose: () => { if (O2 === "menu" && refreshMenuRight) refreshMenuRight(); }
   });
-  const doneCnt = p0.ach.length;
-  r0("div", "dex-meta", `<span>미션을 달성하면 장비·빵집 자금을 보상으로 받습니다</span><b>${doneCnt} / ${ACHIEVEMENTS.length}</b>`, panel);
+  const achievements = activeRegion.achievements;
+  const doneCnt = achievements.filter(item => p0.ach.includes(item.id)).length;
+  r0("div", "dex-meta", `<span>미션 달성 보상</span><b>${doneCnt} / ${achievements.length}</b>`, panel);
   const list = r0("div", "ach-list", "", panel);
-  for (let a of ACHIEVEMENTS) {
+  for (let a of achievements) {
     const done = p0.ach.includes(a.id);
     r0(
       "div",
@@ -4709,7 +4700,7 @@ function openSettings() {
   const sKeys = r0("div", "set-sec", '<b>키보드 조작법</b><div class="keys-grid"><div><span>이동</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div><div><span>전력 질주</span><span><kbd>Shift</kbd></span></div><div><span>점프 / 2단</span><span><kbd>Space</kbd></span></div><div><span>부스터 사용</span><span><kbd>E</kbd></span></div><div><span>카메라 시점</span><span><kbd>V</kbd></span></div><div><span>길로 복귀</span><span><kbd>R</kbd></span></div><div><span>타이쿤 업글</span><span><kbd>U</kbd></span></div><div><span>일시정지</span><span><kbd>Esc</kbd></span></div></div>', panel);
 
   // 4. Save Data Management
-  const sData = r0("div", "set-sec", "", panel);
+  const sData = r0("div", "set-sec", `<p class="lead">${activeRegion.name} 지역의 저장 데이터</p>`, panel);
   const dataFx = r0("div", "duo", "", sData);
   d1("btn-sec", "저장 백업 (JSON)", dataFx, () => {
     flushSave();
@@ -4717,7 +4708,7 @@ function openSettings() {
     const a = document.createElement("a");
     const url = URL.createObjectURL(blob);
     a.href = url;
-    a.download = `bbang-rush-save-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `bbang-rush-${activeRegion.id}-save-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     F1("저장 파일을 내려받았어요", "good", 1800);
@@ -4732,7 +4723,7 @@ function openSettings() {
     // Dispose the active shop before replacing state, since dispose saves its stock.
     nt();
     Object.assign(p0, structuredClone(ri));
-    try { localStorage.removeItem(LEGACY_KEY); } catch {}
+    try { if (activeRegion.legacySaveKey) localStorage.removeItem(activeRegion.legacySaveKey); } catch {}
     applyGraphicsQuality(p0.qual);
     _9(p0.mute);
     fpsEl.style.display = "none";
@@ -4767,7 +4758,7 @@ var di = (n, e) => {
   t.textContent = e;
 };
 
-function Zm(n, e, t, s) {
+function Zm(n, e, t, s, courseKey) {
   n.querySelectorAll(".tbx").forEach(f => f.remove());
   let i = r0("div", "tbx", "", n), r = r0("div", "tabs", "", i);
   [["today", "오늘"], ["all", "전체"], ["hist", "내 최근 기록"]].forEach(([f, p]) => d1(f === t ? "on" : "", p, r, () => s(f)));
@@ -4775,33 +4766,35 @@ function Zm(n, e, t, s) {
     let a = r0("ol", "rkl", "", i);
     const hist = p0.history || [];
     if (!hist.length) {
-      r0("p", "emp", "아직 완주 기록이 없습니다. 대전역을 출발해 보세요!", i);
+      r0("p", "emp", "아직 완주 기록이 없습니다. 첫 여정을 시작해 보세요!", i);
       return;
     }
     hist.slice(0, 10).forEach((h, idx) => {
-      r0("li", idx === 0 ? "me" : "", `<b>${h.grade}</b><span>${h.course === "extra" ? "번외" : "본편"} · ${z9[h.diff]?.n || ""}</span><i>${h.got}/${h.tot}개 · ${h.date}</i><em>${K1(h.score)}</em>`, a);
+      r0("li", idx === 0 ? "me" : "", `<b>${h.grade}</b><span>${activeRegion.courses[h.course]?.name ?? ""} · ${activeRegion.courses[h.course]?.settings[h.diff]?.n ?? ""}</span><i>${h.got}/${h.tot}개 · ${h.date}</i><em>${K1(h.score)}</em>`, a);
     });
     return;
   }
   let o = e[t], a = r0("ol", "rkl", "", i);
   o.top.length || r0("p", "emp", "아직 기록이 없습니다. 첫 기록을 남겨 보세요.", i);
-  o.top.forEach((f, p) => r0("li", f.me ? "me" : "", `<b>${p + 1}</b><span>${Za(f.n)}</span><i>${z9[f.d]?.n || ""} · ${f.h}/${f.t}개</i><em>${K1(f.s)}</em>`, a));
+  o.top.forEach((f, p) => r0("li", f.me ? "me" : "", `<b>${p + 1}</b><span>${Za(f.n)}</span><i>${activeRegion.courses[courseKey]?.settings[f.d]?.n ?? ""} · ${f.h}/${f.t}개</i><em>${K1(f.s)}</em>`, a));
   o.me && o.me.rank > 10 && r0("li", "me out", `<b>${o.me.rank > 999 ? "999+" : o.me.rank}</b><span>${Za(p0.nick)}</span><i></i><em>${K1(o.me.score)}</em>`, a);
 }
 
-function Qa(n = 0, e = null, t = "today") {
+function Qa(n = "main", e = null, t = "today") {
   let [s, i] = openModal("순위표", { cls: "onl" });
-  r0("p", "lead", "이 브라우저의 내 기록과 게임에서 제공하는 라이벌 기록을 비교합니다.", s);
+  r0("p", "lead", `이 브라우저에 저장된 ${activeRegion.name} 지역의 기록입니다.${Object.keys(activeRegion.rivals).length ? " 게임의 라이벌 기록도 함께 표시합니다." : ""}`, s);
   let r = n, o = t, a = r0("div", "tabs big", "", s), f = r0("div", "", "", s),
-    p = h => Zm(f, h, o, u => { o = u; p(h); }),
+    p = h => Zm(f, h, o, u => { o = u; p(h); }, r),
     c = async h => {
       a.innerHTML = "";
-      ["본편", "번외편"].forEach((x, g) => d1(g === r ? "on" : "", x, a, () => { r = g; c(); }));
+      for (const [key, course] of Object.entries(activeRegion.courses)) {
+        d1(key === r ? "on" : "", course.name, a, () => { r = key; c(); });
+      }
       f.innerHTML = "";
       if (h) return p(h);
       let u = r0("p", "emp", "불러오는 중", f), d = r;
       try {
-        h = await Q2.top(r ? "extra" : "main");
+        h = await Q2.top(r);
         if (d !== r || !s.isConnected) return;
         u.remove();
         p(h);
@@ -4839,7 +4832,7 @@ function Jm(n) {
         N0("win");
         let a = o.today.me?.rank;
         H2(a <= 10 ? `오늘 ${a}등!` : "순위에 올렸어요", "go", 1300);
-        Qa(r.x ? 1 : 0, o);
+        Qa(r.courseKey, o);
       } catch (r) {
         i.disabled = !1;
         i.textContent = "올리기";
@@ -4853,12 +4846,11 @@ function jm(n) {
     [t, s] = openModal("흔적 남기기", { cls: "onl" });
   r0("p", "lead", "다음 달리기 때 이 자리를 지나면 푸른 모습과 한마디가 나타납니다. 지나가면 부스터 보너스를 받습니다.", t);
   let i = 0, r = -1,
-    o = { 1: "본점 가는 길", 2: "롯데점 가는 길", 3: "DCC 가는 길", 4: "대전역 가는 길", 5: "서대전역 가는 길", 6: "신탄진역 가는 길" },
     a = r0("div", "spots", "", t),
     f = r0("div", "says", "", t),
     p = () => {
       a.innerHTML = f.innerHTML = "";
-      e.forEach((h, u) => d1(u === i ? "on" : "", `<b>${h.kind ? "가장 빨랐던 곳" : h.last ? "기차를 놓친 곳" : "부딪힌 곳"}</b><i>${o[h.leg]} ${Math.round(h.s)}m</i>`, a, () => { i = u; r = -1; p(); }));
+      e.forEach((h, u) => d1(u === i ? "on" : "", `<b>${h.kind ? "가장 빨랐던 곳" : h.last ? "기차를 놓친 곳" : "부딪힌 곳"}</b><i>${x3[h.leg].markName} ${Math.round(h.s)}m</i>`, a, () => { i = u; r = -1; p(); }));
       Ua[e[i].kind].forEach(h => d1(h === r ? "on" : "", w6[h], f, () => { r = h; p(); }));
     };
   p();
@@ -4883,7 +4875,8 @@ function jm(n) {
 
 var ef = (n, e) => {
     if (!Qt) return;
-    let t = e && (D0.x || D0.from === 0) && D0.rk.length === (D0.x ? 2 : 3), s = r0("div", "duo", "", n);
+    const races = D0.course.steps.filter(step => x3[step.leg]?.race).length;
+    let t = e && D0.startStep === 0 && D0.rk.length === races, s = r0("div", "duo", "", n);
     if (t) { let i = d1("", "순위에 올리기", s, () => Jm(() => i.remove())); }
     if (D0.sp.length) { let i = d1("", "흔적 남기기", s, () => jm(() => i.remove())); }
     e && !t && r0("small", "", "1장부터 달리면 순위에 올릴 수 있어요.", n);
@@ -4902,129 +4895,188 @@ var ef = (n, e) => {
   };
 
 /* ---------------- Game Flow & Stage Transitions ---------------- */
-function E6(n, practice = false) {
-  if (tt) return;
-  Q2.marks();
-  let e = n === 6, t = (e ? Ja : z9)[p0.diff];
-  D0 = {
-    d: t, x: e, di: p0.diff, sp: [], list: t.l, got: {}, time: t.t * (1 - (ja[n] || 0)),
-    rank: 3, rk: [], coins: 0, comboBonus: 0, maxCombo: 0, ok: 100, hits: 0, from: n, practice
-  };
-  if (!e) {
-    ["hq", "lotte", "dcc"].slice(0, Math.max(0, n - 1)).forEach(i =>
-      l4.forEach(r => { t.l[r] && K8[r] === i && (D0.got[r] = t.l[r]); })
-    );
-    if (n > 1) for (let i of ["soboro", "chive"]) D0.got[i] && D0.got[i]--;
+function E6(index, practice = false, startStep = null) {
+  if (tt || O2 === "wait") return;
+  const stop = activeRegion.stops[practice ? 0 : index];
+  if (!stop) return;
+  if (stop.mode === "tycoon") {
+    B4(of);
+    return;
   }
-  B4([() => nf(1), () => rf("hq"), () => u5(2), () => u5(3), () => u5(4), of, () => u5(5)][n]);
+
+  const course = activeRegion.courses[stop.course];
+  const difficulty = course.settings[p0.diff];
+  const firstStep = startStep ?? stop.step;
+  const skippedStores = new Set(course.steps.slice(0, firstStep).flatMap(step => step.store ? [step.store] : []));
+  const got = {};
+  for (const store of skippedStores) {
+    for (const key of h3[store].only) {
+      if (difficulty.l[key]) got[key] = difficulty.l[key];
+    }
+  }
+  if (skippedStores.size) {
+    for (const key of course.sharedProducts ?? []) {
+      if (difficulty.l[key]) got[key] = difficulty.l[key] - 1;
+    }
+  }
+
+  Q2.marks();
+  D0 = {
+    course, courseKey: stop.course, d: difficulty, di: p0.diff, practice, sp: [],
+    from: index, startStep: firstStep, step: firstStep, list: difficulty.l, got,
+    time: difficulty.t * stop.time, rank: 3, rk: [], coins: 0,
+    comboBonus: 0, maxCombo: 0, ok: 100, hits: 0
+  };
+  B4(playCurrentStep);
 }
 
-var gi = (n, e) => {
-    let t = r0("div", "chap", `<i>${n > 0 ? n + "장" : "번외"}</i><b>${e}</b>`, G2);
-    setTimeout(() => t.classList.add("out"), 1500);
-    setTimeout(() => t.remove(), 2100);
-  },
-  Km = { 1: [1, "대전역에서 본점까지"], 2: [3, "타슈 타고 롯데백화점으로"], 3: [4, "엑스포다리를 건너 DCC로"], 4: [5, "빵을 지키며 대전역으로"], 5: [0, "계백로를 지나 서대전역으로"], 6: [0, "벚꽃길을 지나 신탄진역으로"] },
-  sf = { 1: "hq", 2: "lotte", 3: "dcc", 4: "stn", 5: "sdj", 6: "stj" };
+function gi(chapter, title) {
+  const banner = r0("div", "chap", `<i>${chapter > 0 ? chapter + "장" : "번외"}</i><b>${title}</b>`, G2);
+  setTimeout(() => banner.classList.add("out"), 1500);
+  setTimeout(() => banner.remove(), 2100);
+}
 
-function nf(n) {
+function advanceCourse() {
+  D0.step++;
+  B4(playCurrentStep);
+}
+
+async function playCurrentStep() {
+  const step = D0.course.steps[D0.step];
+  if (!step) {
+    tg();
+    return;
+  }
+  const leg = x3[step.leg];
+  const zone = leg?.z ?? activeRegion.resultZone;
+  const transition = leg?.transition;
+  if (transition || !p9(zone)) {
+    nt();
+    O2 = "wait";
+    const overlay = transition ? showRouteTransition(leg) : r0("div", "zl", "지도를 펴는 중...", G2);
+    const shownAt = performance.now();
+    try {
+      if (!p9(zone)) {
+        await new Promise(resolve => setTimeout(resolve, 60));
+        await y6(zone);
+      }
+      if (transition) {
+        const remaining = (window.__sub > 1 ? 100 : 2100) - (performance.now() - shownAt);
+        if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+      }
+    } catch (error) {
+      overlay.remove();
+      console.error(error);
+      st();
+      F1("지도를 불러오지 못했습니다. 다시 출발해 주세요.", "bad", 2400);
+      return;
+    }
+    overlay.classList.add("out");
+    setTimeout(() => overlay.remove(), 420);
+  }
+
+  if (leg) {
+    D0.re = 0;
+    nf(step.leg);
+  } else {
+    rf(step);
+  }
+}
+
+function nf(id) {
   nt();
   O2 = "run";
-  A6(x3[n].z);
+  const leg = x3[id];
+  A6(leg.z);
   a2 = new w9({
-    leg: n,
+    leg: id,
     time: D0.time,
     ok: D0.ok,
     practice: D0.practice,
-    end: e => {
+    end: result => {
       if (D0.practice) {
-        B4(() => showPracticeResult(e));
+        B4(() => showPracticeResult(result, leg.goal));
         return;
       }
       tf();
-      D0.time = e.time;
-      D0.ok = e.ok;
-      x3[n].race && ((D0.rank = e.rank), D0.rk.push(e.rank));
-      D0.coins += e.coins;
-      D0.hits += e.hits;
-      D0.comboBonus = (D0.comboBonus || 0) + (e.comboBonus || 0);
-      D0.maxCombo = Math.max(D0.maxCombo || 0, e.maxCombo || 0);
+      D0.time = result.time;
+      D0.ok = result.ok;
+      if (leg.race) {
+        D0.rank = result.rank;
+        D0.rk.push(result.rank);
+      }
+      D0.coins += result.coins;
+      D0.hits += result.hits;
+      D0.comboBonus += result.comboBonus;
+      D0.maxCombo = Math.max(D0.maxCombo, result.maxCombo);
       if (D0.coins >= 30) unlockAch("coupon30");
-      B4(() => rf(sf[n]));
+      advanceCourse();
     },
     fail: af
   });
-  gi(...Km[n]);
-  xi(!0);
+  gi(...leg.intro);
+  xi(true);
 }
 
-function showPracticeResult({ coins, hits }) {
+function showPracticeResult({ coins, hits }, goal) {
   nt();
   O2 = "menu";
   H1 = 0;
-  A6();
+  A6(activeRegion.resultZone);
   F4("menu");
   $3.className = "scr res";
-  const card = r0("div", "rc", `<h2>연습 완주!</h2><p>성심당 본점에 도착했어요.<br>쿠폰 ${coins}장 · 충돌 ${hits}번</p>`, $3);
+  const card = r0("div", "rc", `<h2>연습 완주!</h2><p>${goal}에 도착했어요.<br>쿠폰 ${coins}장 · 충돌 ${hits}번</p>`, $3);
   d1("start", "본편 출발하기", card, () => E6(0));
   const actions = r0("div", "fx", "", card);
   d1("lnk", "연습 다시 하기", actions, () => E6(0, true));
   d1("lnk", "처음 화면으로", actions, () => B4(st));
 }
 
-function rf(n) {
+function rf(step) {
   nt();
   O2 = "in";
-  let e = n !== "stn";
+  const store = h3[step.store];
+  const queued = !store.interior.station && step.rankQueue !== false;
   a2 = new U9({
-    br: n,
+    br: step.store,
     list: D0.list,
     got: D0.got,
     time: D0.time,
-    rank: e ? D0.rank : 0,
-    wait: e ? (D0.rank - 1) * (n === "hq" ? 1.4 : 0.9) + 0.4 : 0,
-    end: t => {
-      D0.got = t.got;
-      D0.time = t.time;
-      n !== "hq" && e && D0.ok < 100 && ((D0.re = Math.min(20, Math.round(100 - D0.ok))), (D0.ok += D0.re));
-      let s = { hq: 2, lotte: 3, dcc: 4, sdj: 6 }[n];
-      B4(s ? () => u5(s) : tg);
+    rank: queued ? D0.rank : 0,
+    wait: queued ? (D0.rank - 1) * (step.queueSeconds ?? 0.9) + 0.4 : 0,
+    exitLabel: step.exitLabel,
+    end: result => {
+      D0.got = result.got;
+      D0.time = result.time;
+      if (step.repack && D0.ok < 100) {
+        D0.re = Math.min(20, Math.round(100 - D0.ok));
+        D0.ok += D0.re;
+      }
+      advanceCourse();
     },
     fail: af
   });
-  n === "hq" && gi(2, "성심당 본점");
-  xi(!1);
+  if (step.intro) gi(...step.intro);
+  xi();
 }
 
-var Qm = { hq: [262, 176], lotte: [74, 104], dcc: [84, 26], stn: [312, 142] },
-  eg = { sdj: [112, 168], stj: [276, 44] };
-
-async function u5(n) {
-  nt();
-  O2 = "wait";
-  let e = { 2: "hq", 3: "lotte", 4: "dcc", 6: "sdj" }[n], t = sf[n], s = n > 4, i = s ? eg : Qm,
-    r = i[e] || [214, 150], o = i[t], a = { 2: [168, 168], 3: [40, 66], 4: [214, 60], 5: [160, 146], 6: [226, 128] }[n],
-    f = `M${r} Q${a} ${o}`,
-    p = h3[t].only.filter(u => D0.list[u]).map(u => `<q><u style="background:${S1[u].c}"></u>${S1[u].n}</q>`).join(""),
-    c = r0(
-      "div",
-      "trans",
-      `<div class="tm"><svg viewBox="0 0 360 206"><path class="rv" d="M150 0 C128 60 118 74 132 112 S172 190 150 206"/><path class="rv" d="M0 40 C60 44 100 40 140 46 S250 20 360 24"/><path class="dn" d="${f}"/><path class="go" pathLength="1" d="${f}"/>${Object.entries(i)
-        .map(([u, d]) => `<g class="${u === t ? "to" : ""}"><circle cx="${d[0]}" cy="${d[1]}" r="${u === t ? 9 : 6}"/><text x="${d[0]}" y="${d[1] + (u === "hq" || u === "lotte" ? 24 : -14)}">${h3[u].s}</text></g>`)
-        .join("")}<g class="bk"><circle r="8"/><animateMotion dur="1.9s" fill="freeze" path="${f}" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".4 0 .3 1"/></g></svg></div><div class="tx"><small>${{ 2: "대흥동을 지나 계룡로로", 3: "둔산을 지나 갑천으로", 4: "갑천을 건너 중앙로로", 5: "가상 지점 하나 · 서대전역", 6: "가상 지점 둘 · 신탄진역" }[n]}</small><h2>${x3[n].goal}</h2><p>${s ? "상상으로만 있는 빵" : "여기에만 있는 빵"}</p><div>${p || "<q>없음</q>"}</div>${n > 2 && D0.re ? `<em>상자를 새로 포장했습니다. 빵 상태 +${D0.re}%</em>` : ""}</div>`,
-      G2
-    );
-  D0.re = 0;
-  let l = performance.now();
-  await new Promise(u => setTimeout(u, 120));
-  p9(x3[n].z) || (await y6(x3[n].z, async () => { await new Promise(u => setTimeout(u, 30)); }));
-  let h = (window.__sub > 1 ? 100 : 2100) - (performance.now() - l);
-  if (h > 0) await new Promise(u => setTimeout(u, h));
-  if (O2 !== "wait") { c.remove(); return; }
-  nf(n);
-  et = 1;
-  c.classList.add("out");
-  setTimeout(() => c.remove(), 420);
+function showRouteTransition(leg) {
+  const course = D0.course;
+  const transition = leg.transition;
+  const nodes = course.map;
+  const destination = transition.to;
+  const path = `M${(nodes[transition.from] || [214, 150]).slice(0, 2)} Q${transition.via} ${nodes[destination].slice(0, 2)}`;
+  const map = Object.entries(nodes).map(([key, [x, y, labelOffset]]) =>
+    `<g class="${key === destination ? "to" : ""}"><circle cx="${x}" cy="${y}" r="${key === destination ? 9 : 6}"/><text x="${x}" y="${y + labelOffset}">${h3[key]?.s ?? course.start}</text></g>`
+  ).join("");
+  const items = (h3[destination]?.only ?? []).filter(key => D0.list[key]).map(key =>
+    `<q><u style="background:${S1[key].c}"></u>${S1[key].n}</q>`
+  ).join("");
+  const scenery = (course.mapPaths ?? []).map(line => `<path class="rv" d="${line}"/>`).join("");
+  return r0("div", "trans",
+    `<div class="tm"><svg viewBox="0 0 360 206">${scenery}<path class="dn" d="${path}"/><path class="go" pathLength="1" d="${path}"/>${map}<g class="bk"><circle r="8"/><animateMotion dur="1.9s" fill="freeze" path="${path}" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".4 0 .3 1"/></g></svg></div><div class="tx"><small>${transition.detail}</small><h2>${leg.goal}</h2>${items ? `<p>${course.fictional ? "가상 지점의" : "여기서 살"} ${activeRegion.item}</p><div>${items}</div>` : ""}${D0.re ? `<em>상자를 새로 포장했습니다. ${activeRegion.item} 상태 +${D0.re}%</em>` : ""}</div>`,
+    G2
+  );
 }
 
 function of() {
@@ -5082,10 +5134,9 @@ function af(n) {
     let e = O2 === "run" ? a2.L.goal : null, t = e ? null : a2.B;
     nt();
     O2 = "menu";
-    H1 = 4;
-    A6();
+    A6(activeRegion.resultZone);
     $3.className = "scr res";
-    let s = r0("div", "rc", `<h2>${n}</h2><p>${e ? `${e}에 닿기 전에 시간이 다 됐습니다.` : `${t.n}에서 빵을 고르다 시간이 다 됐습니다.`}<br>다음 열차로 다시 가 볼까요?</p>`, $3);
+    let s = r0("div", "rc", `<h2>${n}</h2><p>${e ? `${e}에 닿기 전에 시간이 다 됐습니다.` : `${t.n}에서 ${activeRegion.item}${eulReul(activeRegion.item)} 고르다 시간이 다 됐습니다.`}<br>다음 출발에 다시 도전할까요?</p>`, $3);
     ef(s, 0);
     d1("start", "다시 하기", s, () => E6(D0.from));
     let fx = r0("div", "fx", "", s);
@@ -5096,8 +5147,7 @@ function af(n) {
 function tg() {
   nt();
   O2 = "menu";
-  H1 = 4;
-  A6();
+  A6(activeRegion.resultZone);
   F4("menu");
   const sc = computeRunScore(D0);
   const { i, r, o, a, comboBonus, total: f, gotCount: s, totalCount: t } = sc;
@@ -5105,7 +5155,7 @@ function tg() {
     c = p && D0.ok >= 82 && D0.time >= 30 ? "S" : p && D0.ok >= 55 ? "A" : s / t >= 0.6 ? "B" : "C";
 
   p0.won += f;
-  D0.x ? (p0.bestx = Math.max(p0.bestx, f)) : (p0.best = Math.max(p0.best, f));
+  D0.courseKey === "extra" ? (p0.bestx = Math.max(p0.bestx, f)) : (p0.best = Math.max(p0.best, f));
   p0.runs++;
 
   // Record best grade for stage stamp
@@ -5117,7 +5167,7 @@ function tg() {
 
   // Record history
   p0.history.unshift({
-    course: D0.x ? "extra" : "main",
+    course: D0.courseKey,
     diff: D0.di,
     got: s,
     tot: t,
@@ -5132,7 +5182,7 @@ function tg() {
     unlockAch("first_clear");
     if (D0.ok >= 95) unlockAch("perfect_box");
     if (D0.time >= 120) unlockAch("early_bird");
-    if (D0.x) unlockAch("extra_clear");
+    if (D0.courseKey === "extra") unlockAch("extra_clear");
     if (c === "S") unlockAch("rank_s");
   }
   if (D0.coins >= 30) unlockAch("coupon30");
@@ -5143,19 +5193,20 @@ function tg() {
   let l = r0(
     "div",
     "rc",
-    `<div class="gr g${c}">${c}</div><h2>${p ? (D0.x ? "번외편 완수!" : "심부름 완수!") : `빵 ${t - s}개를 못 샀어요`}</h2><ul class="rcl"><li>심부름값 <i>${s}/${t}개 · 빵 상태 ${Math.round(D0.ok)}%</i><b>${K1(i)}</b></li><li>남은 시간 <i>${Ke(D0.time)}</i><b>${K1(r)}</b></li><li>빵 쿠폰 <i>${D0.coins}장${D0.maxCombo >= 5 ? ` · 최대 ${D0.maxCombo}콤보` : ""}</i><b>${K1(o + comboBonus)}</b></li>${D0.rk.length ? `<li>도착 순위 <i>${D0.rk.map(u => u + "등").join(" · ")}</i><b>${K1(a)}</b></li>` : ""}</ul><div class="sum"><span>받은 돈</span><b>${K1(f)}</b></div>`,
+    `<div class="gr g${c}">${c}</div><h2>${p ? (D0.course.fictional ? "번외편 완수!" : "심부름 완수!") : `${activeRegion.item} ${t - s}개를 못 샀어요`}</h2><ul class="rcl"><li>심부름값 <i>${s}/${t}개 · ${activeRegion.item} 상태 ${Math.round(D0.ok)}%</i><b>${K1(i)}</b></li><li>남은 시간 <i>${Ke(D0.time)}</i><b>${K1(r)}</b></li><li>쿠폰 <i>${D0.coins}장${D0.maxCombo >= 5 ? ` · 최대 ${D0.maxCombo}콤보` : ""}</i><b>${K1(o + comboBonus)}</b></li>${D0.rk.length ? `<li>도착 순위 <i>${D0.rk.map(u => u + "등").join(" · ")}</i><b>${K1(a)}</b></li>` : ""}</ul><div class="sum"><span>받은 돈</span><b>${K1(f)}</b></div>`,
     $3
   );
   ef(l, 1);
-  d1("start", "이 돈으로 빵집 열기", l, () => { H1 = 5; B4(of); });
+  const tycoon = activeRegion.stops.findIndex(stop => stop.mode === "tycoon");
+  if (tycoon >= 0) d1("start", "이 돈으로 빵집 열기", l, () => E6(tycoon));
   let h = r0("div", "fx", "", l);
-  d1("lnk", "한 번 더 달리기", h, () => E6(D0.x ? 6 : 0));
+  d1("lnk", "한 번 더 달리기", h, () => E6(activeRegion.stops.findIndex(stop => stop.course === D0.courseKey)));
   d1("lnk", "처음 화면으로", h, () => { H1 = 0; B4(st); });
 }
 
 function sg(n, e) {
   m5 += n;
-  let [t, s, i, r] = O4[H1].c(), o = Math.sin(m5 * 0.11) * 2.2, a = s[0] - t[0], f = s[1] - t[1], p = Math.hypot(a, f),
+  let [t, s, i, r] = activeRegion.resultView(mapAnchors), o = Math.sin(m5 * 0.11) * 2.2, a = s[0] - t[0], f = s[1] - t[1], p = Math.hypot(a, f),
     c = t[0] - (f / p) * o, l = t[1] + (a / p) * o;
   f1.position.set(c, i + Math.sin(m5 * 0.16) * 0.15, l);
   f1.lookAt(s[0], r, s[1]);
@@ -5178,7 +5229,7 @@ function sg(n, e) {
 
 /* ---------------- Bootstrap & Main Loop ---------------- */
 (async () => {
-  let n = r0("div", "load", '<div class="load-badge">대전 빵지순례 3D · UPGRADED</div><h1>빵러쉬</h1><div class="bar"><i></i></div><p>반죽을 치대는 중</p>', G2);
+  let n = r0("div", "load", `<div class="load-badge">${activeRegion.kicker}</div><h1>${activeRegion.title}</h1><div class="bar"><i></i></div><p>출발 준비 중</p>`, G2);
   b9.prepend(j1.domElement);
   applyGraphicsQuality(p0.qual || "auto");
   fpsEl.style.display = p0.showFps ? "block" : "none";
@@ -5284,11 +5335,17 @@ function sg(n, e) {
   window.__col = Z8;
   window.__surf = r2;
   window.__g = {
-    leg: r => { tt = null; E6(r > 4 ? 6 : [0, 0, 2, 3, 4][r]); r === 6 && (tt = () => u5(6)); },
+    leg: id => {
+      const key = Object.keys(activeRegion.courses).find(course => activeRegion.courses[course].steps.some(step => step.leg === id));
+      const index = activeRegion.stops.findIndex(stop => stop.course === key);
+      const step = activeRegion.courses[key]?.steps.findIndex(step => step.leg === id);
+      if (index >= 0 && step >= 0) E6(index, false, step);
+    },
     get G() { return a2; },
     get mode() { return O2; },
     get run() { return D0; },
-    save: p0,
+    get save() { return p0; },
+    get region() { return activeRegion.id; },
     start: E6,
     menu: () => B4(st),
     perf: k2,

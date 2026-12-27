@@ -4,7 +4,10 @@ const vm = require('vm');
 const assert = require('node:assert/strict');
 
 const pubDir = path.join(__dirname, '..', 'public');
-const requiredFiles = ['index.html', 'app.js', 'css/fonts.css', 'css/style.css', 'assets/favicon.svg', 'assets/daejeon-bakery.webp'];
+const requiredFiles = [
+  'index.html', 'app.js', 'css/fonts.css', 'css/style.css',
+  'assets/favicon.svg', 'assets/daejeon-bakery.webp', 'assets/jeju-market.webp'
+];
 
 for (const f of requiredFiles) {
   const full = path.join(pubDir, f);
@@ -70,4 +73,41 @@ const firstCollision = vm.runInNewContext(trafficSource + `
 assert.equal(firstCollision[0], null);
 assert.equal(firstCollision[1], null);
 console.log('PASS: traffic collisions are initialized on map entry');
+
+// Check regional data before the WebGL engine starts.
+const regionSource = ['daejeon.js', 'jeju.js', 'index.js'].map(file =>
+  fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', file), 'utf8')
+).join('\n');
+const regions = vm.runInNewContext(regionSource + '\nREGIONS;');
+assert.equal(regions.find(region => region.id === 'daejeon').saveKey, 'bbangrush_v2');
+const saveKeys = new Set();
+const productKeys = new Set();
+for (const region of regions) {
+  assert.ok(!saveKeys.has(region.saveKey), `Duplicate save key: ${region.saveKey}`);
+  saveKeys.add(region.saveKey);
+  for (const key of Object.keys(region.products)) {
+    assert.ok(!productKeys.has(key), `Duplicate product key: ${key}`);
+    assert.ok(region.lore[key], `Missing catalog description: ${key}`);
+    productKeys.add(key);
+  }
+  for (const store of Object.values(region.stores)) {
+    assert.ok(store.interior.width > 0 && store.interior.depth > 0, store.n);
+    assert.ok(store.st.length >= 2 && store.st.length % 2 === 0, store.n);
+    for (const [key] of store.st) assert.ok(region.products[key], `${store.n}: ${key}`);
+  }
+  for (const course of Object.values(region.courses)) {
+    const stocked = new Set(course.steps.flatMap(step => {
+      if (!step.store) return [];
+      assert.ok(region.stores[step.store], `Unknown store: ${step.store}`);
+      return region.stores[step.store].st.map(([key]) => key);
+    }));
+    for (const difficulty of course.settings) {
+      for (const key of Object.keys(difficulty.l)) assert.ok(stocked.has(key), `${course.name}: ${key}`);
+    }
+  }
+  for (const stop of region.stops.filter(stop => !stop.mode)) {
+    assert.ok(region.courses[stop.course]?.steps[stop.step], `Invalid starting point: ${stop.n}`);
+  }
+}
+console.log('PASS: regional orders, stores, entry points and save keys');
 console.log('ALL VERIFICATION CHECKS PASSED!');

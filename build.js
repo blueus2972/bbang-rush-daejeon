@@ -7,10 +7,16 @@ const outDir = path.join(root, 'public');
 fs.mkdirSync(path.join(outDir, 'css'), { recursive: true });
 fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
 
-// Bundle engine-core + upgraded game logic into public/app.js
-const engineCore = fs.readFileSync(path.join(root, 'src', 'engine-core.js'), 'utf8');
-const gameLogic = fs.readFileSync(path.join(root, 'src', 'game.js'), 'utf8');
-const bundled = engineCore + '\n' + gameLogic;
+// Settings are available to the engine. Scene builders and gameplay use its primitives.
+const modules = [
+  'regions/daejeon.js',
+  'regions/jeju.js',
+  'regions/index.js',
+  'engine-core.js',
+  'regions/jeju-map.js',
+  'game.js'
+];
+const bundled = modules.map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');
 fs.writeFileSync(path.join(outDir, 'app.js'), bundled, 'utf8');
 
 // Copy static files

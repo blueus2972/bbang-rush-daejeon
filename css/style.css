@@ -272,6 +272,33 @@ kbd {
 .station-wallet span { color: var(--station-muted); font-size: 12px; }
 .station-wallet b { font-size: 16px; font-variant-numeric: tabular-nums; }
 
+.region-picker {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 12px;
+  color: var(--station-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.region-buttons { display: flex; gap: 6px; }
+.region-option {
+  min-height: 42px;
+  min-width: 70px;
+  padding: 6px 15px;
+  border: 1px solid var(--station-line);
+  border-radius: 8px;
+  background: #fffcf5;
+  color: var(--station-ink);
+  text-align: center;
+  font-weight: 800;
+}
+.region-option:hover { background: #e5ebe0; }
+.region-option[aria-pressed="true"] { background: var(--station-green); color: #fff; border-color: var(--station-green); }
+.station[data-region="jeju"] { --station-green: #25656a; --station-ink: #203d40; }
+.station[data-region="jeju"] .station-hero { background: #163c45; }
+
 .station-hero {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -302,7 +329,9 @@ kbd {
   text-wrap: balance;
 }
 
-.station-hero h1 span { color: #f6cb73; }
+.station-title-main { display: inline-block; }
+.station-title-region { color: #f6cb73; }
+.station[data-region="jeju"] .station-hero h1 { font-size: clamp(36px, 5.2vw, 66px); }
 
 .station-intro {
   margin: 18px 0 26px;
@@ -362,7 +391,7 @@ kbd {
 
 .station-track {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--station-stops, 5), minmax(0, 1fr));
   position: relative;
   list-style: none;
   padding: 0;
@@ -372,8 +401,8 @@ kbd {
 .station-track::before {
   content: "";
   position: absolute;
-  left: 10%;
-  right: 10%;
+  left: calc(50% / var(--station-stops, 5));
+  right: calc(50% / var(--station-stops, 5));
   top: 25px;
   height: 2px;
   background: #98aa99;
@@ -1728,6 +1757,18 @@ kbd {
 .panel.wide {
   width: min(640px, 94vw);
 }
+
+.zl {
+  position: fixed;
+  z-index: 12;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #18382e;
+  color: #fff8e7;
+  font-weight: 800;
+}
+.zl.out { opacity: 0; transition: opacity 180ms ease; }
 
 @keyframes popIn {
   from { opacity: 0; transform: translateY(12px) scale(0.96); }
