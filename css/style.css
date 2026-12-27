@@ -975,6 +975,212 @@ kbd {
   transform-origin: left;
 }
 
+/* Busan warmth gauge and seagull warning */
+.warm {
+  position: absolute;
+  top: calc(var(--st) + 116px);
+  left: 50%;
+  transform: translateX(-50%) scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px 8px 10px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(20, 44, 68, 0.92), rgba(12, 28, 45, 0.94));
+  border: 1.5px solid rgba(255, 204, 110, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  min-width: 218px;
+  text-shadow: none;
+  transition: opacity 0.2s, transform 0.2s, border-color 0.2s;
+}
+
+.warm.on {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.warm .wico {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ff9b45, #e04d3c);
+  color: #fff8e8;
+  font-size: 18px;
+  box-shadow: 0 0 16px rgba(255, 126, 54, 0.55);
+}
+
+.warm .wmain {
+  flex: 1;
+  min-width: 0;
+}
+
+.warm .wtop {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.warm .wtop b {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe5b3;
+}
+
+.warm .wtop em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffd081;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(255, 174, 82, 0.18);
+}
+
+.warm .wtop strong {
+  margin-left: auto;
+  font: 400 24px/1 var(--n);
+  color: #fff8e8;
+  letter-spacing: 0.02em;
+}
+
+.warm .wtop strong i {
+  font-style: normal;
+}
+
+.warm .wbar {
+  position: relative;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.warm .wbar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, #38a7ea, #ffbe45 55%, #ff6a45);
+  border-radius: inherit;
+  transition: transform 0.18s linear;
+}
+
+.warm .wbar u {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.warm.mild .wico {
+  background: linear-gradient(180deg, #ffc65c, #e68a31);
+  box-shadow: 0 0 14px rgba(255, 190, 80, 0.45);
+}
+
+.warm.mild .wtop em {
+  color: #ffe09a;
+  background: rgba(255, 205, 110, 0.16);
+}
+
+.warm.lukewarm {
+  border-color: rgba(122, 190, 240, 0.62);
+}
+
+.warm.lukewarm .wico {
+  background: linear-gradient(180deg, #69b4e6, #3678b4);
+  box-shadow: 0 0 14px rgba(90, 170, 235, 0.4);
+}
+
+.warm.lukewarm .wtop em {
+  color: #bfe7ff;
+  background: rgba(110, 190, 240, 0.18);
+}
+
+.warm.lukewarm .wbar i {
+  background: linear-gradient(90deg, #3678b4, #8dc8ed);
+}
+
+.gull-alert {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--st) + 184px);
+  transform: translateX(-50%) translateY(-4px) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(33, 71, 108, 0.94), rgba(18, 43, 69, 0.94));
+  border: 1.5px solid #9ed3f5;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+  text-shadow: none;
+  transition: opacity 0.18s, transform 0.18s;
+}
+
+.gull-alert.on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+  animation: gullPulse 0.65s ease-in-out infinite alternate;
+}
+
+.gull-alert span {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff5da;
+  background: #d9583e;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.gull-alert b {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #e6f5ff;
+}
+
+@keyframes gullPulse {
+  from { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3), 0 0 0 rgba(126, 200, 246, 0); }
+  to { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3), 0 0 18px rgba(126, 200, 246, 0.55); }
+}
+
+.warmout {
+  margin: -4px 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.warmout.warm {
+  background: rgba(255, 162, 67, 0.14);
+  color: #ffe3ad;
+  border: 1px solid rgba(255, 190, 100, 0.45);
+}
+
+.warmout.lukewarm {
+  background: rgba(96, 170, 224, 0.14);
+  color: #c9ecff;
+  border: 1px solid rgba(130, 200, 245, 0.4);
+}
+
+.warmout.mild {
+  background: rgba(255, 255, 255, 0.07);
+  color: #e6d9c4;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
 /* Top-Right Telemetry Card */
 .tr {
   position: absolute;
@@ -2367,6 +2573,8 @@ button.buy.no {
 }
 
 @media (max-aspect-ratio: 1/1) {
+  .warm { top: calc(var(--st) + 188px); min-width: 190px; }
+  .gull-alert { top: calc(var(--st) + 252px); }
   .trans { flex-direction: column; }
   .tm { width: 88vw; }
   .dex-grid { grid-template-columns: 1fr; }

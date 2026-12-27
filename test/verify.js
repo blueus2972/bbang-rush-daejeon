@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const pubDir = path.join(__dirname, '..', 'public');
 const requiredFiles = [
   'index.html', 'app.js', 'css/fonts.css', 'css/style.css',
-  'assets/jangteo-icon.png', 'assets/daejeon-bakery.webp', 'assets/jeju-market.webp'
+  'assets/jangteo-icon.png', 'assets/daejeon-bakery.webp', 'assets/jeju-market.webp', 'assets/busan-market.webp'
 ];
 
 for (const f of requiredFiles) {
@@ -75,7 +75,7 @@ assert.equal(firstCollision[1], null);
 console.log('PASS: traffic collisions are initialized on map entry');
 
 // Check regional data before the WebGL engine starts.
-const regionSource = ['daejeon.js', 'jeju.js', 'index.js'].map(file =>
+const regionSource = ['daejeon.js', 'jeju.js', 'busan.js', 'index.js'].map(file =>
   fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', file), 'utf8')
 ).join('\n');
 const regions = vm.runInNewContext(regionSource + '\nREGIONS;');
@@ -156,6 +156,53 @@ for (const region of regions) {
 console.log('PASS: every product model has a 3D builder');
 console.log('PASS: Jeju four-store tour, route map and transitions');
 
+// Busan: four signature stops, ten specialties, theme gimmicks, transport and tycoon.
+const busanRegion = regions.find(region => region.id === 'busan');
+assert.ok(busanRegion, 'Missing Busan region');
+assert.equal(busanRegion.saveKey, 'bbangrush_v2_busan');
+assert.equal(busanRegion.name, '부산');
+assert.equal(busanRegion.courses.main.start, 'KTX 부산역');
+assert.equal(busanRegion.courses.main.departure, 'KTX');
+assert.equal(busanRegion.courses.main.steps.flatMap(step => step.store ? [step.store] : []).join(','),
+  'busanEomuk,busanMarket,busanHotteok,busanCafe');
+assert.equal(Object.keys(busanRegion.products).length, 10);
+for (const key of ['busanEomukCroquette', 'busanEomukSet', 'busanGukbapKit', 'busanMilmyeon', 'busanYubu',
+  'busanSeedHotteok', 'busanBungeoppang', 'busanEomukBar', 'busanSand', 'busanGiftBox']) {
+  assert.ok(busanRegion.products[key], `Missing Busan product: ${key}`);
+  assert.ok(busanRegion.lore[key], `Missing Busan lore: ${key}`);
+}
+for (const storeKey of ['busanEomuk', 'busanMarket', 'busanHotteok', 'busanCafe']) {
+  const store = busanRegion.stores[storeKey];
+  assert.ok(busanRegion.courses.main.map[storeKey], `Missing Busan route map point: ${storeKey}`);
+  for (const key of store.only) assert.ok(store.st.some(([item]) => item === key), `${storeKey}: ${key} not on shelf`);
+  for (const [key] of store.st) assert.ok(store.only.includes(key), `${storeKey}: ${key} not limited`);
+}
+assert.equal(busanRegion.stores.busanEomuk.only.join(','), 'busanEomukCroquette,busanEomukSet');
+assert.ok(busanRegion.products.busanEomukSet.p > 1e4, 'Busan eomuk set is the premium warm box');
+assert.ok(busanRegion.gimmicks?.seagulls?.enabled, 'Busan must configure seagulls');
+assert.ok(busanRegion.gimmicks?.warmth?.enabled, 'Busan must configure warmth');
+for (const key of ['busanEomukCroquette', 'busanEomukSet', 'busanEomukBar']) {
+  assert.ok(busanRegion.gimmicks.warmth.warmProducts.includes(key), `Warmth product missing: ${key}`);
+  assert.ok(busanRegion.products[key], `Warmth product must exist: ${key}`);
+}
+for (const id of ['seagull_dodger', 'warm_eomuk', 'busan_rider', 'tycoon3']) {
+  assert.ok(busanRegion.achievements.some(a => a.id === id), `Missing Busan achievement: ${id}`);
+}
+assert.equal(busanRegion.transport.id, 'busanBike');
+assert.equal(busanRegion.transport.name, '동백바이크');
+assert.equal(busanRegion.transport.model, 'coastalBike');
+assert.ok(busanRegion.tycoon.storeName.includes('KTX 부산역'));
+assert.ok(busanRegion.tycoon.name.includes('부산'));
+assert.ok(busanRegion.stops.some(stop => stop.mode === 'tycoon'));
+assert.equal(Math.round(busanRegion.tycoon.production.busanEomukCroquette[0] * 100), -1065);
+for (const [id, leg] of Object.entries(busanRegion.legs)) {
+  assert.ok(leg.race && !leg.bike, `Busan leg ${id} should be a running race leg`);
+  assert.ok(Array.isArray(leg.stations) && leg.stations.length >= 2, `Busan leg ${id} needs bike stations`);
+  assert.ok(leg.transition == null || (busanRegion.courses.main.map[leg.transition.from] && busanRegion.courses.main.map[leg.transition.to]),
+    `Busan leg ${id} transition must land on the map`);
+}
+console.log('PASS: Busan region schema, stores, ten products, gimmicks, transport and tycoon');
+
 const jejuMap = fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', 'jeju-map.js'), 'utf8');
 const district = vm.runInNewContext(regionSource + '\n' + jejuMap.split('function installJejuMap()')[0] + '\njejuDistrict();');
 assert.ok(district.blds.length >= 100, 'Jeju streets should have buildings along the routes');
@@ -172,6 +219,23 @@ for (const street of district.names) {
   }
 }
 console.log('PASS: Jeju buildings and pedestrian routes');
+
+const busanMap = fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', 'busan-map.js'), 'utf8');
+const busanDistrict = vm.runInNewContext(regionSource + '\n' + busanMap.split('function installBusanMap()')[0] + '\nbusanDistrict();');
+assert.ok(busanDistrict.blds.length >= 100, 'Busan streets should have buildings along the routes');
+for (const site of ['busanEomuk', 'busanMarket', 'busanHotteok', 'busanCafe', 'harbor']) {
+  assert.ok(busanDistrict.sites[site], `Missing Busan site: ${site}`);
+}
+assert.equal(busanDistrict.zebra.length, 14, 'Busan crosswalk list should match the designed intersections');
+assert.equal(busanDistrict.lanes.length, 10, 'Busan should have five two-way roads');
+for (const street of busanDistrict.names) {
+  for (let index = 0; index < street.p.length; index += 2) {
+    const [x, z] = street.p.slice(index, index + 2);
+    assert.ok(x >= busanDistrict.b[0] && x <= busanDistrict.b[2] && z >= busanDistrict.b[1] && z <= busanDistrict.b[3],
+      `Busan walkers must stay on the map: ${street.n}`);
+  }
+}
+console.log('PASS: Busan buildings, pedestrian routes and site map');
 
 // 5. Checkout register queue: only shoppers who reached the counter count ahead of the player.
 const queueSrc = gameSrc.slice(
@@ -273,7 +337,16 @@ for (const id of ['7', '8', '9', '10', '11']) {
   assert.ok(leg.stations.every((s, i, list) => Number.isFinite(s) && s > 20 && s < polyline - 20 && (!i || s > list[i - 1])), `Jeju leg ${id} station positions are invalid`);
 }
 assert.ok(!daejeonLegs[1].tashu, 'Daejeon legs use the generic stations field');
-console.log('PASS: region transport — Daejeon Tashu kept, Jeju electric bike stations on all five legs');
+for (const id of ['12', '13', '14', '15', '16']) {
+  const leg = busanRegion.legs[id];
+  assert.ok(Array.isArray(leg.stations) && leg.stations.length >= 2, `Busan leg ${id} needs transport stations`);
+  let polyline = 0;
+  for (let i = 1; i < leg.p.length; i++) polyline += Math.hypot(leg.p[i][0] - leg.p[i - 1][0], leg.p[i][1] - leg.p[i - 1][1]);
+  assert.ok(leg.stations.every((s, i, list) => Number.isFinite(s) && s > 20 && s < polyline - 20 && (!i || s > list[i - 1])), `Busan leg ${id} station positions are invalid`);
+}
+assert.ok(gameSrc.includes('var busanBike = () => i9('), 'Missing Busan coastal bike model builder');
+assert.ok(gameSrc.includes('transportModels.coastalBike = () => busanBike();'), 'Missing coastalBike model registry entry');
+console.log('PASS: region transport — Daejeon Tashu, Jeju e-bike and Busan coastal bike stations on all legs');
 
 // 7. Traffic lights: pedestrian green always means vehicle red, cars stop before the line, and every Jeju crosswalk has stops.
 const trafficSandboxBase = { S0: color => color, I1: () => {}, x0: (a, b) => (a + b) / 2, M1: list => list[0] };
@@ -332,6 +405,27 @@ for (const stop of jejuStops.slice(0, 2)) {
   assert.ok(minD >= -0.01, 'A car approaching on red must not cross the stop line');
   assert.ok(stoppedDuringWalk, 'A car must wait before the crosswalk while the pedestrian light is green');
 }
+// Busan crosswalks: the same zone()/crossings/stopSpeed contract with no green overlap.
+const busanTraffic = makeTraffic(busanDistrict, 6, busanDistrict.ax);
+const bt = busanTraffic.t;
+assert.equal(bt.lanes.length, 10);
+const busanStops = bt.lanes.flatMap(lane => lane.stops);
+assert.equal(busanTraffic.zoneData.crossings.size, busanDistrict.zebra.length, 'Every Busan crosswalk must be mapped to its vehicle axis');
+assert.equal(busanStops.length, busanDistrict.zebra.length * 2, 'All Busan crosswalks must stop both lanes');
+for (const stop of busanStops) {
+  assert.equal(stop.ax, 0, 'Busan lanes run east-west (axis 0)');
+  assert.ok(stop.e - stop.s > 1.4, 'Busan stop line must sit in front of the crosswalk');
+  let walkAt = -1;
+  for (let time = 0; time < 22; time += 0.1) if (bt.walk(stop.j, stop.ax, time)) { walkAt = time; break; }
+  assert.ok(walkAt >= 0 && bt.stopSpeed(stop, 12, 10, walkAt) !== null, 'Busan cars must be capped on pedestrian green');
+  for (let time = 0; time < 22; time += 0.1) if (bt.walk(stop.j, stop.ax, time)) assert.equal(bt.green(stop.j, stop.ax, time), false, 'Busan pedestrian green must never coincide with vehicle green');
+}
+for (const zebra of busanDistrict.zebra) {
+  assert.equal(bt.crossingAxis(zebra), 0, `Busan crosswalk ${zebra[6]} axis must come from its lanes`);
+  let walkAt = -1;
+  for (let time = 0; time < 22; time += 0.1) if (bt.walkCross(zebra, time)) { walkAt = time; break; }
+  assert.ok(walkAt >= 0 && bt.stopSpeed(busanStops.find(stop => stop.j === zebra[6]), 12, 10, walkAt) !== null, 'Busan cars must stop for a walking pedestrian');
+}
 // Daejeon keeps its crosswalk stops and gets the same guarantee.
 const engineSrc = fs.readFileSync(path.join(pubDir, '..', 'src', 'engine-core.js'), 'utf8');
 const mapStart = engineSrc.indexOf('In={');
@@ -383,6 +477,13 @@ assert.ok(gameSrc.includes('await document.fonts.ready;'), 'Boot must wait for t
 assert.ok(css.includes('"BHS", "Black Han Sans", "PT", "Pretendard"'), 'CSS heading stack needs the Pretendard fallback');
 assert.ok(jejuMap.includes('w: 1193, h: 260') && jejuMap.includes('w: 929, h: 200'), 'Jeju sign canvases must match their plane aspect ratios');
 assert.ok(Math.abs(1193 / 260 - 10 / 2.18) < 0.02 && Math.abs(929 / 200 - 6.5 / 1.4) < 0.02, 'Jeju sign aspect mismatch');
+assert.ok(busanMap.includes('w: 1193, h: 260') && busanMap.includes('w: 1200, h: 275'), 'Busan sign canvases must match their plane aspect ratios');
+assert.ok(Math.abs(1193 / 260 - 10 / 2.18) < 0.02 && Math.abs(1200 / 275 - 7.2 / 1.65) < 0.02, 'Busan sign aspect mismatch');
+const fontCheck = JSON.parse(require('child_process').execFileSync('python3', [path.join(__dirname, 'check-fonts.py')], { encoding: 'utf8' }));
+for (const face of fontCheck.faces.filter(f => f.family === 'BHS' || f.family === 'PT')) {
+  assert.equal(face.missing, 0, `${face.family} ${face.weight} missing Hangul: ${face.sample}`);
+}
+console.log(`PASS: embedded font subset covers every Hangul syllable (${fontCheck.hangul} checked, 0 missing)`);
 console.log('PASS: embedded fonts, canvas sign fitting and aspect ratio fixes');
 
 // 9. AI racers ride the region's rental transport: any leg with stations lets bike-loving AI racers mount,
@@ -398,10 +499,13 @@ const polylineLength = leg => {
   for (let i = 1; i < leg.p.length; i++) len += Math.hypot(leg.p[i][0] - leg.p[i - 1][0], leg.p[i][1] - leg.p[i - 1][1]);
   return len;
 };
-const transportModelsSrc = gameSrc.slice(gameSrc.indexOf('transportModels = {'), gameSrc.indexOf('};', gameSrc.indexOf('transportModels = {')));
+const transportModelsStart = gameSrc.indexOf('transportModels = {');
+const transportModelsSrc = gameSrc.slice(transportModelsStart, gameSrc.indexOf('function transportConfig', transportModelsStart));
 const modelKeys = [...transportModelsSrc.matchAll(/(\w+): \(\) =>/g)].map(m => m[1]);
+for (const m of transportModelsSrc.matchAll(/transportModels\.(\w+) = \(\) =>/g)) modelKeys.push(m[1]);
+const uniqueModelKeys = [...new Set(modelKeys)];
 for (const region of regions) {
-  assert.ok(modelKeys.includes(region.transport.model), `${region.id}: no 3D model for transport model ${region.transport.model}`);
+  assert.ok(uniqueModelKeys.includes(region.transport.model), `${region.id}: no 3D model for transport model ${region.transport.model}`);
   const legs = region.id === 'daejeon' ? daejeonLegs : region.legs;
   assert.ok(legs, `${region.id} has no legs to test`);
   const stationLegs = Object.entries(legs).filter(([, leg]) => leg.race && !leg.bike && (leg.stations || []).length);
@@ -470,6 +574,64 @@ assert.ok(gameSrc.includes('let moved = aiRacerTransportStep(P, i.len);'), 'AI r
 assert.ok(gameSrc.includes('if (P.bike) {\n        let F0 = m3(P.x, P.z);\n        ce.put(P.x, F0, P.z, u0, 1);'), 'AI racer bike render must follow the racer bike state');
 assert.ok(!gameSrc.includes('if (this.L.bike) {\n        let F0 = m3(P.x, P.z);'), 'Old leg-only bike render must be gone');
 assert.ok(gameSrc.includes('ce = transportPool(transportConfig());'), 'AI racer bikes must use the region transport pool');
-console.log('PASS: AI racers mount, ride and dismount regional transport (Daejeon Tashu, Jeju e-bike)');
+console.log('PASS: AI racers mount, ride and dismount regional transport (Daejeon Tashu, Jeju e-bike, Busan coastal bike)');
+
+// Busan seagull swarm and warmth helpers: deterministic, fair and unit-tested without WebGL.
+const gimmickSrc = gameSrc.slice(
+  gameSrc.indexOf('/* ---------------- Busan Seagull Swarm & Warmth Helpers ---------------- */'),
+  gameSrc.indexOf('/* ---------------- Busan Seagull 3D Visuals ---------------- */')
+);
+assert.ok(gimmickSrc.length > 1000, 'Missing Busan gimmick helpers');
+const G = vm.runInNewContext(gimmickSrc + `\n({ seagullConfig, seagullBegin, seagullStep, seagullWingFrame, warmthConfig, warmthInit, warmthStep, warmthMood, warmthOutcome });`, {});
+const gullCfg = G.seagullConfig(busanRegion);
+assert.ok(gullCfg && gullCfg.warnTime > 0 && gullCfg.scareRadius > gullCfg.strikeRadius);
+assert.equal(G.seagullConfig(regions.find(r => r.id === 'daejeon')), null, 'Daejeon must not activate Busan gimmicks');
+assert.equal(G.seagullConfig(jejuRegion), null, 'Jeju must not activate Busan gimmicks');
+// Warning phase: a gull circles ahead, then dives.
+const still = { x: 0, z: 0, h: 0, air: 0, boost: false };
+const gWarn = G.seagullBegin(still, 0, 1, gullCfg);
+let stepResult;
+for (let i = 0; i < 40; i++) { stepResult = G.seagullStep(gWarn, still, 0.05, { jump: false }, gullCfg); if (stepResult.event === 'dive') break; }
+assert.equal(stepResult.event, 'dive', 'A gull must warn before diving');
+assert.equal(gWarn.state, 'dive');
+assert.ok(gWarn.x > 0 && gWarn.z > 0, 'A gull should start ahead and to the side');
+// Jump near the gull scares it away and never damages the box.
+const gScare = G.seagullBegin(still, 0, 1, gullCfg);
+gScare.state = 'dive'; gScare.x = 1.2; gScare.z = 1.2; gScare.y = 1.5; gScare.vx = 0; gScare.vz = 0; gScare.t = 0.1;
+const scaredRes = G.seagullStep(gScare, { ...still, air: 1 }, 0.05, { jump: true }, gullCfg);
+assert.equal(scaredRes.event, 'scared', 'Space jump near a gull must scare it');
+assert.equal(gScare.state, 'retreat');
+// Standing still and not jumping lets the gull strike (fair damage event).
+const gHit = G.seagullBegin(still, 0, 1, gullCfg);
+gHit.state = 'dive'; gHit.x = 1; gHit.z = 1; gHit.y = 1.5; gHit.vx = 0; gHit.vz = 0; gHit.t = 0.1;
+const hitRes = G.seagullStep(gHit, still, 0.05, { jump: false }, gullCfg);
+assert.equal(hitRes.event, 'hit', 'A gull must hit an unaware runner');
+// Outrunning with boost dodges safely.
+const gDodge = G.seagullBegin(still, 0, 1, gullCfg);
+gDodge.state = 'dive'; gDodge.x = 2; gDodge.z = 2; gDodge.y = 1.5; gDodge.vx = 0; gDodge.vz = 0; gDodge.t = 0.1;
+assert.equal(G.seagullStep(gDodge, { ...still, boost: true }, 0.05, { jump: false }, gullCfg).event, 'dodged');
+for (let t = 0; t < 6; t += 0.1) { const frame = G.seagullWingFrame({ state: 'dive', t }); assert.ok(frame >= 0 && frame < 3); }
+// Warmth: 100 -> 40 clamp, riding cools slower, outcome thresholds and fair cap/floor.
+const warmCfg = G.warmthConfig(busanRegion);
+assert.ok(warmCfg && warmCfg.startTemp === 100 && warmCfg.minTemp === 40);
+const wWalk = G.warmthInit(warmCfg), wRide = G.warmthInit(warmCfg);
+for (let i = 0; i < 100; i++) { G.warmthStep(wWalk, 0.1, warmCfg, false); G.warmthStep(wRide, 0.1, warmCfg, true); }
+assert.ok(wWalk.temp < wRide.temp && wRide.temp < 100, 'Riding should cool the warm box more slowly');
+for (let i = 0; i < 1000; i++) G.warmthStep(wWalk, 1, warmCfg, false);
+assert.equal(wWalk.temp, warmCfg.minTemp, 'Warmth must clamp at the minimum temperature, never soft-lock');
+for (let i = 0; i < 1000; i++) G.warmthStep(wRide, 1, warmCfg, true);
+assert.equal(wRide.temp, warmCfg.minTemp, 'Warmth must never fall below the minimum');
+const hot = G.warmthOutcome({ active: true, temp: 82 }, warmCfg, 90);
+assert.equal(hot.kind, 'warm'); assert.equal(hot.ok, 98); assert.equal(hot.bonus, 8);
+const cool = G.warmthOutcome({ active: true, temp: 62 }, warmCfg, 90);
+assert.equal(cool.kind, 'mild'); assert.equal(cool.ok, 90);
+const cold = G.warmthOutcome({ active: true, temp: 40 }, warmCfg, 12);
+assert.equal(cold.kind, 'lukewarm'); assert.equal(cold.ok, 10, 'A mild penalty must never push condition below the 10% floor'); assert.equal(cold.penalty, 2);
+const cold2 = G.warmthOutcome({ active: true, temp: 40 }, warmCfg, 90);
+assert.equal(cold2.ok, 85); assert.equal(cold2.penalty, 5);
+assert.equal(G.warmthMood(90, warmCfg).kind, 'warm');
+assert.equal(G.warmthMood(40, warmCfg).kind, 'lukewarm');
+assert.ok(gameSrc.includes('updateBusanGimmicks(e,') && gameSrc.includes('warmthStep(this.warm, e, this.warmCfg, !!this.bike)'), 'Busan gimmicks must be wired into the running loop');
+console.log('PASS: Busan seagull swarm, jump/boost counterplay and warmth gauge helpers');
 
 console.log('ALL VERIFICATION CHECKS PASSED!');

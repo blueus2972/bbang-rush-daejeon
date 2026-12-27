@@ -331,6 +331,8 @@ function i9(n = "#1ea35a", e = "#d8dcde", t = null) {
 }
 
 var jejuEbike = () => i9("#1b9a84", "#f6a13a", "#f6a13a");
+// Busan coastal shared bike: blue frame, warm white basket and camellia-red accent.
+var busanBike = () => i9("#1f77c9", "#fff8e8", "#ff675c");
 
 /* ---------------- Traffic Simulation ---------------- */
 var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d1f22", "#3c4a42", "#dcdcd8", "#4a4e54"].map(S0),
@@ -1552,6 +1554,7 @@ var TRANSPORT_DEFAULT = {
   transportPools = {},
   transportGeo = {},
   transportModels = { bike: () => i9(), ebike: () => jejuEbike() };
+transportModels.coastalBike = () => busanBike();
 
 function transportConfig(e = activeRegion) {
   let n = { ...TRANSPORT_DEFAULT, ...(e.transport || {}) };
@@ -2142,6 +2145,186 @@ function takeSnapshot() {
   }
 }
 
+/* ---------------- Busan Seagull Swarm & Warmth Helpers ---------------- */
+const SEAGULL_DEFAULTS = {
+  enabled: true, firstDelay: 5.5, interval: 10.5, warnTime: 1.6, diveTime: 4,
+  maxActive: 2, orbitAhead: 8.5, orbitSide: 4.8, orbitHeight: 4.8,
+  diveSpeed: 9.6, diveAccel: 18, strikeRadius: 1.6, scareRadius: 4.4,
+  loseDistance: 32, retreatTime: 1.2, damage: 4, scareToAchieve: 5,
+  hint: "갈매기 떼가 특산물을 노려요! 가까울 때 Space 점프로 쫓아내세요"
+};
+const WARMTH_DEFAULTS = {
+  enabled: true, startTemp: 100, minTemp: 40, coolPerSecond: 0.36, rideCoolMul: 0.58,
+  lukewarmTemp: 55, warmThreshold: 70, bonusCondition: 8, mildPenalty: 5,
+  warmProducts: []
+};
+function seagullConfig(region) {
+  const cfg = region && region.gimmicks && region.gimmicks.seagulls;
+  if (!cfg || cfg.enabled === false) return null;
+  return { ...SEAGULL_DEFAULTS, ...cfg };
+}
+function warmthConfig(region) {
+  const cfg = region && region.gimmicks && region.gimmicks.warmth;
+  if (!cfg || cfg.enabled === false) return null;
+  const merged = { ...WARMTH_DEFAULTS, ...cfg };
+  merged.warmProducts = Array.isArray(cfg.warmProducts) ? cfg.warmProducts : WARMTH_DEFAULTS.warmProducts;
+  return merged;
+}
+function seagullBegin(player, heading, side, config) {
+  const c = config && config.warnTime !== undefined ? config : { ...SEAGULL_DEFAULTS, ...(config || {}) };
+  const fx = Math.sin(heading), fz = Math.cos(heading), rx = fz, rz = -fx, s = side || 1;
+  return {
+    state: "warn", t: 0, side: s,
+    x: player.x + fx * c.orbitAhead + rx * s * c.orbitSide,
+    z: player.z + fz * c.orbitAhead + rz * s * c.orbitSide,
+    y: c.orbitHeight, vx: 0, vz: 0, vy: 1.2, ry: heading,
+    warned: false, done: false, config: c
+  };
+}
+function seagullStep(g, p, dt, input, config) {
+  const c = config && config.warnTime !== undefined ? config : g.config || SEAGULL_DEFAULTS;
+  g.t += dt;
+  if (g.state === "warn") {
+    const h = Number.isFinite(p.h) ? p.h : g.ry;
+    const fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx, s = g.side;
+    const sway = Math.sin(g.t * 4.2) * 0.8;
+    g.x = p.x + fx * c.orbitAhead + rx * s * (c.orbitSide + sway);
+    g.z = p.z + fz * c.orbitAhead + rz * s * (c.orbitSide + sway);
+    g.y = c.orbitHeight + Math.sin(g.t * 6) * 0.22;
+    g.ry = h;
+    if (g.t >= c.warnTime) {
+      g.state = "dive"; g.t = 0; g.vx = 0; g.vz = 0;
+      return { event: "dive", gull: g };
+    }
+    return { event: g.warned ? null : "warn", gull: g };
+  }
+  if (g.state === "dive") {
+    const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz) || 1e-6;
+    const steer = Math.min(1, dt * c.diveAccel);
+    g.vx += (dx / d * c.diveSpeed - g.vx) * steer;
+    g.vz += (dz / d * c.diveSpeed - g.vz) * steer;
+    g.x += g.vx * dt;
+    g.z += g.vz * dt;
+    g.y += (1.45 - g.y) * Math.min(1, dt * 2.2);
+    g.ry = Math.atan2(g.vx, g.vz);
+    const nd = Math.hypot(p.x - g.x, p.z - g.z);
+    if ((input && input.jump || (p.air || 0) > 0.18) && nd <= c.scareRadius) {
+      g.state = "retreat"; g.t = 0; g.vy = 2.8;
+      return { event: "scared", gull: g };
+    }
+    if (p.boost && nd <= c.strikeRadius * 1.8) {
+      g.state = "retreat"; g.t = 0; g.vy = 2.2;
+      return { event: "dodged", gull: g };
+    }
+    if (nd <= c.strikeRadius) {
+      g.state = "retreat"; g.t = 0; g.vy = 2.2;
+      return { event: "hit", gull: g };
+    }
+    if (g.t >= c.diveTime || d > c.loseDistance) {
+      g.state = "retreat"; g.t = 0; g.vy = 1.4;
+      return { event: "miss", gull: g };
+    }
+    return { event: null, gull: g };
+  }
+  if (g.state === "retreat") {
+    g.x += g.vx * dt * 0.55;
+    g.z += g.vz * dt * 0.55;
+    g.y += (g.vy || 1.2) * dt;
+    if (g.t >= c.retreatTime) g.done = true;
+    return { event: null, gull: g };
+  }
+  return { event: null, gull: g };
+}
+function seagullWingFrame(g) {
+  const rate = g.state === "dive" ? 17 : g.state === "warn" ? 11 : 14;
+  return Math.floor(g.t * rate) % 3;
+}
+function warmthInit(config, startTemp) {
+  const c = config && config.startTemp !== undefined ? config : { ...WARMTH_DEFAULTS, ...(config || {}) };
+  const raw = Number.isFinite(startTemp) ? startTemp : c.startTemp;
+  return { active: true, temp: Math.max(c.minTemp, Math.min(c.startTemp, raw)) };
+}
+function warmthStep(state, dt, config, riding) {
+  if (!state || !state.active) return state;
+  const c = config || WARMTH_DEFAULTS;
+  const rate = c.coolPerSecond * (riding ? c.rideCoolMul : 1);
+  state.temp = Math.max(c.minTemp, state.temp - rate * Math.max(0, dt));
+  return state;
+}
+function warmthMood(temp, config) {
+  const c = config || WARMTH_DEFAULTS;
+  if (temp > c.lukewarmTemp) return temp >= c.warmThreshold ? { kind: "warm", label: "따뜻해요" } : { kind: "mild", label: "식는 중" };
+  return { kind: "lukewarm", label: "미지근해요" };
+}
+function warmthOutcome(state, config, ok = 100) {
+  if (!state || !state.active) return { kind: "none", temp: null, ok, bonus: 0, penalty: 0 };
+  const c = config || WARMTH_DEFAULTS;
+  const temp = Math.round(state.temp * 10) / 10;
+  if (temp >= c.warmThreshold) {
+    const bonus = Math.min(c.bonusCondition, Math.max(0, 100 - ok));
+    return { kind: "warm", temp, ok: Math.min(100, ok + bonus), bonus, penalty: 0 };
+  }
+  if (temp <= c.lukewarmTemp) {
+    const penalty = Math.min(c.mildPenalty, Math.max(0, ok - 10));
+    return { kind: "lukewarm", temp, ok: Math.max(10, ok - penalty), bonus: 0, penalty };
+  }
+  return { kind: "mild", temp, ok, bonus: 0, penalty: 0 };
+}
+
+/* ---------------- Busan Seagull 3D Visuals ---------------- */
+var gullPools = null, gullShadows = [];
+function busanSeagullGeo(roll) {
+  const s = new A0();
+  s.set("#f7f9f7", { r: 0.82 })
+    .rbox(0, 0.055, 0, 0.16, 0.11, 0.42, 0.055)
+    .rbox(0, 0.06, -0.19, 0.13, 0.075, 0.18, 0.035)
+    .ball(0, 0.095, 0.25, 0.075, 0.075, 0.075, 9)
+    .set("#f0ad2e", { r: 0.55 }).box(0, 0.075, 0.335, 0.036, 0.028, 0.11)
+    .set("#23282d", { r: 0.6 }).ball(0.043, 0.112, 0.282, 0.012, 0.012, 0.012, 6)
+    .ball(-0.043, 0.112, 0.282, 0.012, 0.012, 0.012, 6);
+  for (const side of [-1, 1]) {
+    const t = y1(0, 0.085, 0, 0, 1, 0, side * roll);
+    s.set(side > 0 ? "#f6f8f8" : "#eef1f2", { r: 0.84 }).at(t)
+      .rbox(side * 0.35, 0, -0.01, 0.66, 0.028, 0.25, 0.018);
+    s.set("#b8c1c9", { r: 0.88 }).at(t)
+      .rbox(side * 0.58, 0, -0.01, 0.24, 0.032, 0.24, 0.014);
+  }
+  s.at(null);
+  return s.build();
+}
+function ensureGullVisuals() {
+  if (gullPools) return;
+  gullPools = [0.64, 0.08, -0.42].map(roll => new R1(busanSeagullGeo(roll), 10, l1));
+  for (let i = 0; i < 4; i++) {
+    const shadow = new O0(new C4(1, 16, 8), N1({ color: "#14222c", transparent: !0, opacity: 0.24, depthWrite: !1, roughness: 1 }));
+    shadow.scale.set(0.7, 0.01, 1.05);
+    shadow.visible = !1;
+    l1.add(shadow);
+    gullShadows.push(shadow);
+  }
+}
+function hideGullVisuals() {
+  if (gullPools) for (const p of gullPools) { p.begin(); p.end(); }
+  for (const shadow of gullShadows) shadow.visible = !1;
+}
+function renderBusanGulls(gulls) {
+  if (!gullPools) return;
+  for (const p of gullPools) p.begin();
+  let shadowIndex = 0;
+  for (const g of gulls) {
+    gullPools[seagullWingFrame(g)].put(g.x, g.y, g.z, g.ry, 1.35);
+    if (shadowIndex < gullShadows.length) {
+      const shadow = gullShadows[shadowIndex++];
+      shadow.visible = !0;
+      shadow.position.set(g.x, 0.185, g.z);
+      const sc = 1.18 / (1 + Math.max(0, g.y) * 0.22);
+      shadow.scale.set(sc, 0.01, sc * 1.38);
+    }
+  }
+  for (const p of gullPools) p.end();
+  for (let i = shadowIndex; i < gullShadows.length; i++) gullShadows[i].visible = !1;
+}
+
 /* ---------------- AI Racer Transport ---------------- */
 // Any region with region.transport can place rental stations along a leg (leg.stations, placed by Aa()).
 // Riders marked in AI_BIKE_PREF hop on the region's transport model when they pass a station, ride up to the
@@ -2174,6 +2357,7 @@ function aiRacerTransportStep(P, legLen) {
 var w9 = class {
   constructor(e) {
     pi();
+    hideGullVisuals();
     Oa = Nm[R2] ||= Fm();
     this.o = e;
     this.leg = e.leg;
@@ -2199,6 +2383,16 @@ var w9 = class {
     this.down = 0;
     this.inv = 0;
     this.ok = e.ok ?? 100;
+    this.warmCfg = warmthConfig(activeRegion);
+    this.warm = D0?.warm?.active ? D0.warm : null;
+    this.gullCfg = seagullConfig(activeRegion);
+    this.gulls = [];
+    this.gullNext = this.gullCfg ? this.gullCfg.firstDelay : Infinity;
+    this.gullSide = 1;
+    this.gullDodged = D0?.gullDodged || 0;
+    this.gullHits = 0;
+    this.gullAlert = false;
+    if (this.gullCfg) ensureGullVisuals();
     this.t = 0;
     this.cd = 3.6;
     this.turn = 0;
@@ -2305,6 +2499,14 @@ var w9 = class {
 
     this.uN = r0("div", "nav", '<svg viewBox="0 0 48 48"><path d="M24 6 L38 22 H29 V42 H19 V22 H10Z"/></svg><span></span>', T1);
     this.uCombo = r0("div", "combo", '<b>2x</b><span>쿠폰 콤보!</span><div class="cbar"><i></i></div>', T1);
+    this.uWarm = null;
+    this.uGull = null;
+    if (this.warmCfg && this.warm?.active) {
+      this.uWarm = r0("div", "warm on", '<span class="wico">♨</span><div class="wmain"><div class="wtop"><b>어묵 보온</b><em>따뜻해요</em><strong><i>100</i>°C</strong></div><div class="wbar"><i></i><u></u></div></div>', T1);
+    }
+    if (this.gullCfg) {
+      this.uGull = r0("div", "gull-alert", '<span>갈매기 떼!</span><b>Space 점프로 쫓아내기</b>', T1);
+    }
 
     let t = r0(
       "div",
@@ -2384,6 +2586,7 @@ var w9 = class {
     } else {
       if (!this.done && !this.o.practice) this.tm -= e;
     }
+    if (this.warm && !this.done) warmthStep(this.warm, e, this.warmCfg, !!this.bike);
 
     // Combo decay
     if (this.comboTimer > 0) {
@@ -2616,6 +2819,8 @@ var w9 = class {
       }
     }
 
+    this.updateBusanGimmicks(e, !!(this.bt > 0 || this.bo));
+
     // Coupon pickup + Combo Streak Fever
     e5.begin();
     for (let P of this.tok) {
@@ -2793,6 +2998,50 @@ var w9 = class {
       this.o.fail(`${D0.course.departure}${D0.course.departure === "여객선" ? "이" : "가"} 떠났습니다`);
     }
   }
+  updateBusanGimmicks(e, boosted) {
+    const s = this.p, cfg = this.gullCfg;
+    if (this.uGull) this.uGull.classList.toggle("on", this.gulls.some(g => g.state === "warn" || g.state === "dive"));
+    if (!cfg || this.cd > 0) return;
+    this.gullNext -= e;
+    if (!this.done && this.gullNext <= 0 && this.gulls.filter(g => !g.done).length < cfg.maxActive && (this.rem ?? 1e9) > (cfg.endBuffer ?? 55)) {
+      this.gulls.push(seagullBegin(s, this.h, this.gullSide, cfg));
+      this.gullSide *= -1;
+      this.gullNext = cfg.interval;
+      F1(cfg.hint, "bad", 2200);
+      N0("puff");
+    }
+    for (const g of this.gulls) {
+      const res = seagullStep(g, { x: s.x, z: s.z, y: s.y, air: this.air > 0 ? 1 : 0, h: this.h, boost: boosted }, e, n1.jump, cfg);
+      if (res.event === "dive" && !g.warned) {
+        g.warned = true;
+        F1("갈매기 떼가 내려옵니다! <b>Space 점프</b>로 쫓아내세요", "bad", 1600);
+      } else if (res.event === "scared" || res.event === "dodged") {
+        this.gullDodged++;
+        if (D0) D0.gullDodged = this.gullDodged;
+        this.shake = Math.max(this.shake, 0.12);
+        N0("puff");
+        F1(res.event === "scared" ? "갈매기를 쫓아냈어요! 특산물은 무사해요" : "빠르게 달려 갈매기를 따돌렸어요!", "good", 1300);
+        if (!this.o.practice && this.gullDodged >= cfg.scareToAchieve) unlockAch("seagull_dodger");
+      } else if (res.event === "hit") {
+        this.gullHits++;
+        this.shake = Math.max(this.shake, 0.38);
+        this.combo = 0;
+        this.comboTimer = 0;
+        N0("bump");
+        if (this.ok > 10) {
+          const loss = Math.min(cfg.damage || 4, this.ok - 10);
+          this.ok -= loss;
+          F1(`갈매기가 특산물을 콕! 상태 -${Math.round(loss)}%`, "bad", 1800);
+        } else {
+          F1("갈매기 떼가 지나갔어요. 다음엔 점프로 쫓아내세요", "", 1500);
+        }
+        pe(s.x, 1.4, s.z, 0, 1.5, 0, le.j, 10);
+      }
+    }
+    this.gulls = this.gulls.filter(g => !g.done);
+    renderBusanGulls(this.gulls);
+    if (this.uGull) this.uGull.classList.toggle("on", this.gulls.some(g => g.state === "warn" || g.state === "dive"));
+  }
   finish() {
     this.done = 0.001;
     N0("win");
@@ -2876,6 +3125,15 @@ var w9 = class {
       this.okvEl.textContent = Math.round(this.ok) + "%";
       this.okbEl.style.transform = `scaleX(${this.ok / 100})`;
     }
+    if (this.uWarm && this.warm) {
+      const mood = warmthMood(this.warm.temp, this.warmCfg);
+      this.uWarm.className = "warm on " + mood.kind;
+      this.uWarm.querySelector(".wtop em").textContent = mood.label;
+      this.uWarm.querySelector(".wtop strong i").textContent = Math.round(this.warm.temp);
+      const span = this.warmCfg.startTemp - this.warmCfg.minTemp || 1;
+      const pct = Math.max(0, Math.min(1, (this.warm.temp - this.warmCfg.minTemp) / span));
+      this.uWarm.querySelector(".wbar i").style.transform = `scaleX(${pct})`;
+    }
     let t = this.P, s = this.near, i = e3(t, t.s[s] + 2), r = Math.atan2(i[2], i[3]), o = 0, a = 0;
     for (let g = 6; g < 75; g += 3) {
       let m = e3(t, t.s[s] + g), _ = Math.atan2(m[2], m[3]), y = Math.atan2(Math.sin(_ - r), Math.cos(_ - r));
@@ -2958,6 +3216,8 @@ var w9 = class {
   dispose() {
     for (let e in s5) s5[e].visible = !1;
     he.visible = !1;
+    this.gulls = [];
+    hideGullVisuals();
     Ia();
     za();
     ce && (ce.begin(), ce.end());
@@ -3104,6 +3364,84 @@ function productGeometry(key) {
       shape.set("#fff6e8", { r: 0.6 }).rbox(0, 0.068, 0, 0.12, 0.024, 0.08, 0.012);
       shape.set("#f2a03a", { r: 0.6 }).ball(0.032, 0.083, 0.012, 0.014, 0.008, 0.008, 8);
       shape.set("#4c9a58", { r: 0.7 }).ball(0.046, 0.085, 0.012, 0.007, 0.005, 0.005, 6);
+      break;
+    case "eomukCroquette":
+      shape.ball(0, 0.04, 0, 0.06, 0.038, 0.044, 14);
+      shape.set("#8d4e22", { r: 0.9 });
+      for (let index = 0; index < 6; index++) {
+        const angle = index * Math.PI / 3;
+        shape.ball(Math.cos(angle) * 0.038, 0.064 + (index % 2) * 0.004, Math.sin(angle) * 0.026, 0.012, 0.007, 0.01, 7);
+      }
+      shape.set("#fff0d4", { r: 0.7 }).rbox(0.006, 0.073, 0.004, 0.055, 0.008, 0.016, 0.004, 0.5);
+      shape.set("#3f8b5a", { r: 0.75 }).ball(-0.035, 0.077, 0.006, 0.009, 0.005, 0.006, 6);
+      break;
+    case "eomukSet":
+      shape.rbox(0, 0.03, 0, 0.17, 0.06, 0.115, 0.012);
+      shape.set("#1b6fa8", { r: 0.55 }).rbox(0, 0.062, 0, 0.175, 0.016, 0.12, 0.005);
+      shape.set("#f6e6c8", { r: 0.75 });
+      for (let index = 0; index < 5; index++) {
+        const x = -0.064 + index * 0.032;
+        shape.ball(x, 0.081, -0.02 + (index % 2) * 0.04, 0.023, 0.018, 0.025, 9);
+        shape.set(["#e3a14a", "#f5deb0", "#b96a2f"][index % 3], { r: 0.78 }).ball(x, 0.1, -0.02 + (index % 2) * 0.04, 0.018, 0.012, 0.02, 8).set("#f6e6c8", { r: 0.75 });
+      }
+      break;
+    case "gukbapKit":
+      shape.cyl(0, 0.032, 0, 0.06, 0.055, 0.065, 16);
+      shape.set("#d8d2c6", { r: 0.55 }).cyl(0, 0.068, 0, 0.063, 0.057, 0.018, 16);
+      shape.set("#b94b37", { r: 0.55 }).cyl(0, 0.08, 0, 0.045, 0.045, 0.01, 16);
+      shape.set("#7d2d22", { r: 0.8 }).ball(0.022, 0.086, 0.012, 0.012, 0.006, 0.012, 7).ball(-0.02, 0.086, -0.01, 0.01, 0.005, 0.01, 7);
+      shape.set("#6c9c58", { r: 0.72 }).rbox(-0.022, 0.092, 0.022, 0.04, 0.006, 0.009, 0.002, 0.4);
+      break;
+    case "milmyeon":
+      shape.cyl(0, 0.03, 0, 0.062, 0.06, 0.05, 16);
+      shape.set("#e6eef1", { r: 0.35 }).cyl(0, 0.062, 0, 0.057, 0.057, 0.012, 16);
+      shape.set("#f0cf78", { r: 0.65 });
+      for (let index = 0; index < 4; index++) shape.rbox(-0.025 + index * 0.016, 0.076, (index % 2) * 0.02 - 0.01, 0.012, 0.008, 0.072, 0.003, 0.3);
+      shape.set("#e46b43", { r: 0.65 }).ball(0.02, 0.083, -0.025, 0.013, 0.007, 0.012, 7);
+      shape.set("#5a9d61", { r: 0.72 }).rbox(-0.024, 0.086, 0.024, 0.035, 0.006, 0.009, 0.002, -0.4);
+      break;
+    case "yubu":
+      shape.rbox(0, 0.036, 0, 0.073, 0.07, 0.062, 0.014);
+      shape.set("#e1b263", { r: 0.78 }).rbox(0, 0.067, 0, 0.062, 0.02, 0.052, 0.01);
+      shape.set("#6f9a58", { r: 0.74 }).rbox(0, 0.083, 0, 0.045, 0.012, 0.018, 0.005, 0.25);
+      shape.set("#2c1c12", { r: 0.8 }).ball(0.02, 0.083, 0.008, 0.007, 0.004, 0.007, 6);
+      break;
+    case "seedHotteok":
+      shape.ball(0, 0.028, 0, 0.062, 0.03, 0.056, 16);
+      shape.set("#8a5426", { r: 0.8 });
+      for (let index = 0; index < 7; index++) {
+        const angle = index * Math.PI * 0.28;
+        shape.rbox(Math.cos(angle) * 0.033, 0.056, Math.sin(angle) * 0.03, 0.016, 0.006, 0.008, 0.002, angle);
+      }
+      shape.set("#f3d48b", { r: 0.75 }).ball(0, 0.06, 0, 0.012, 0.005, 0.012, 7);
+      shape.set("#5b3319", { r: 0.65 }).cyl(0.018, 0.058, 0.018, 0.012, 0.008, 0.006, 10);
+      break;
+    case "bungeoppang":
+      shape.ball(0, 0.028, 0.012, 0.065, 0.027, 0.037, 14);
+      shape.rbox(-0.06, 0.03, 0.012, 0.042, 0.02, 0.045, 0.008, 0.75);
+      shape.ball(0.031, 0.035, 0.032, 0.018, 0.014, 0.018, 10);
+      shape.set("#3b2715", { r: 0.4 }).ball(0.048, 0.042, 0.03, 0.006, 0.006, 0.006, 6);
+      shape.set("#f4dfb5", { r: 0.6 }).rbox(-0.012, 0.048, 0.018, 0.022, 0.006, 0.03, 0.005, 0.5);
+      break;
+    case "eomukBar":
+      shape.set("#c69b62", { r: 0.75 }).bar([-0.075, 0.035, 0], [0.085, 0.048, 0], 0.006, 7);
+      shape.set("#f0c67d", { r: 0.65 });
+      for (let index = 0; index < 4; index++) {
+        shape.rbox(-0.052 + index * 0.034, 0.048 + index * 0.003, 0, 0.026, 0.045, 0.042, 0.008, index % 2 ? 0.25 : -0.2);
+      }
+      shape.set("#c06a2e", { r: 0.7 }).rbox(0.05, 0.064, 0.015, 0.03, 0.02, 0.035, 0.006, 0.4);
+      break;
+    case "busanSand":
+      shape.rbox(0, 0.03, 0, 0.14, 0.045, 0.085, 0.014);
+      shape.set("#fff4d8", { r: 0.66 }).rbox(0, 0.057, 0, 0.146, 0.022, 0.09, 0.012);
+      shape.set("#1f77c9", { r: 0.65 }).rbox(0, 0.03, 0, 0.05, 0.049, 0.089, 0.012);
+      shape.set("#ffd36a", { r: 0.62 }).ball(0.05, 0.07, 0.012, 0.012, 0.006, 0.012, 7);
+      break;
+    case "busanGiftBox":
+      shape.rbox(0, 0.048, 0, 0.15, 0.094, 0.12, 0.014);
+      shape.set("#f6f1e3", { r: 0.6 }).box(0, 0.096, 0, 0.028, 0.006, 0.123).box(0, 0.096, 0, 0.153, 0.006, 0.026);
+      shape.set("#f5c75a", { r: 0.55 }).ball(-0.025, 0.109, 0, 0.028, 0.016, 0.018, 9).ball(0.025, 0.109, 0, 0.028, 0.016, 0.018, 9);
+      shape.set("#1a5f98", { r: 0.7 }).ball(0, 0.108, 0, 0.01, 0.012, 0.012, 7);
       break;
   }
   return shape.build();
@@ -5152,8 +5490,11 @@ function E6(index, practice = false, startStep = null) {
     course, courseKey: stop.course, d: difficulty, di: p0.diff, practice, sp: [],
     from: index, startStep: firstStep, step: firstStep, list: difficulty.l, got,
     time: difficulty.t * stop.time, rank: 3, rk: [], coins: 0,
-    comboBonus: 0, maxCombo: 0, ok: 100, hits: 0
+    comboBonus: 0, maxCombo: 0, ok: 100, hits: 0,
+    gullDodged: 0, warm: null, warmResult: null
   };
+  const wc = warmthConfig(activeRegion);
+  if (wc && Object.keys(got).some(key => wc.warmProducts.includes(key) && got[key] > 0)) D0.warm = warmthInit(wc);
   B4(playCurrentStep);
 }
 
@@ -5265,6 +5606,7 @@ function rf(step) {
   O2 = "in";
   const store = h3[step.store];
   const queued = !store.interior.station && step.rankQueue !== false;
+  const beforeGot = { ...D0.got };
   a2 = new U9({
     br: step.store,
     list: D0.list,
@@ -5277,6 +5619,11 @@ function rf(step) {
     end: result => {
       D0.got = result.got;
       D0.time = result.time;
+      const wc = warmthConfig(activeRegion);
+      if (wc && step.store) {
+        const warmBought = Object.keys(D0.got).some(key => wc.warmProducts.includes(key) && (D0.got[key] || 0) > (beforeGot[key] || 0));
+        if (warmBought) D0.warm = warmthInit(wc);
+      }
       if (step.repack && D0.ok < 100) {
         D0.re = Math.min(20, Math.round(100 - D0.ok));
         D0.ok += D0.re;
@@ -5378,6 +5725,13 @@ function tg() {
   O2 = "menu";
   A6(activeRegion.resultZone);
   F4("menu");
+  const wc = warmthConfig(activeRegion);
+  if (wc && D0.warm?.active) {
+    D0.warmResult = warmthOutcome(D0.warm, wc, D0.ok);
+    D0.ok = D0.warmResult.ok;
+  } else {
+    D0.warmResult = null;
+  }
   const sc = computeRunScore(D0);
   const { i, r, o, a, comboBonus, total: f, gotCount: s, totalCount: t } = sc;
   let p = s >= t,
@@ -5413,16 +5767,21 @@ function tg() {
     if (D0.time >= 120) unlockAch("early_bird");
     if (D0.courseKey === "extra") unlockAch("extra_clear");
     if (c === "S") unlockAch("rank_s");
+    if (D0.warmResult?.kind === "warm") unlockAch("warm_eomuk");
   }
   if (D0.coins >= 30) unlockAch("coupon30");
 
   m2();
   N0("win");
   $3.className = "scr res";
+  const wr = D0.warmResult;
+  const warmLine = wr && wr.kind !== "none"
+    ? `<div class="warmout ${wr.kind}">${wr.kind === "warm" ? `♨ 어묵 보온 성공! ${Math.round(wr.temp)}°C · 상태 +${wr.bonus}%` : wr.kind === "lukewarm" ? `❄ 어묵이 미지근해졌어요 (${Math.round(wr.temp)}°C) · 상태 -${wr.penalty}%` : `♨ 어묵이 식는 중 (${Math.round(wr.temp)}°C) · 보온 보너스 없음`}</div>`
+    : "";
   let l = r0(
     "div",
     "rc",
-    `<div class="gr g${c}">${c}</div><h2>${p ? (D0.course.fictional ? "번외편 완수!" : "심부름 완수!") : `${activeRegion.item} ${t - s}개를 못 샀어요`}</h2><ul class="rcl"><li>심부름값 <i>${s}/${t}개 · ${activeRegion.item} 상태 ${Math.round(D0.ok)}%</i><b>${K1(i)}</b></li><li>남은 시간 <i>${Ke(D0.time)}</i><b>${K1(r)}</b></li><li>쿠폰 <i>${D0.coins}장${D0.maxCombo >= 5 ? ` · 최대 ${D0.maxCombo}콤보` : ""}</i><b>${K1(o + comboBonus)}</b></li>${D0.rk.length ? `<li>도착 순위 <i>${D0.rk.map(u => u + "등").join(" · ")}</i><b>${K1(a)}</b></li>` : ""}</ul><div class="sum"><span>받은 돈</span><b>${K1(f)}</b></div>`,
+    `<div class="gr g${c}">${c}</div><h2>${p ? (D0.course.fictional ? "번외편 완수!" : "심부름 완수!") : `${activeRegion.item} ${t - s}개를 못 샀어요`}</h2>${warmLine}<ul class="rcl"><li>심부름값 <i>${s}/${t}개 · ${activeRegion.item} 상태 ${Math.round(D0.ok)}%</i><b>${K1(i)}</b></li><li>남은 시간 <i>${Ke(D0.time)}</i><b>${K1(r)}</b></li><li>쿠폰 <i>${D0.coins}장${D0.maxCombo >= 5 ? ` · 최대 ${D0.maxCombo}콤보` : ""}</i><b>${K1(o + comboBonus)}</b></li>${D0.rk.length ? `<li>도착 순위 <i>${D0.rk.map(u => u + "등").join(" · ")}</i><b>${K1(a)}</b></li>` : ""}</ul><div class="sum"><span>받은 돈</span><b>${K1(f)}</b></div>`,
     $3
   );
   ef(l, 1);
@@ -5465,9 +5824,9 @@ function sg(n, e) {
   addEventListener("resize", gn);
 
   await Promise.all([
-    document.fonts.load("40px BHS", "성심당 제주 항구 특산물 가게"),
-    document.fonts.load("700 20px PT", "성심당 제주 항구 특산물 가게"),
-    document.fonts.load("400 20px PT", "성심당 제주 항구 특산물 가게"),
+    document.fonts.load("40px BHS", "성심당 제주 항구 부산 특산물 가게"),
+    document.fonts.load("700 20px PT", "성심당 제주 항구 부산 특산물 가게"),
+    document.fonts.load("400 20px PT", "성심당 제주 항구 부산 특산물 가게"),
     document.fonts.load("40px BEB", "0123456789")
   ]);
   await document.fonts.ready;
@@ -5593,6 +5952,9 @@ function sg(n, e) {
     openZone: y6,
     useZone: l9,
     get zone() { return R2; },
+    gulls: () => a2?.gulls || [],
+    warm: () => a2?.warm || D0?.warm || null,
+    gimmickHelpers: { seagullConfig, seagullBegin, seagullStep, seagullWingFrame, warmthConfig, warmthInit, warmthStep, warmthMood, warmthOutcome },
     modals: () => modalStack.length,
     eulReul
   };

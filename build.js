@@ -11,9 +11,11 @@ fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
 const modules = [
   'regions/daejeon.js',
   'regions/jeju.js',
+  'regions/busan.js',
   'regions/index.js',
   'engine-core.js',
   'regions/jeju-map.js',
+  'regions/busan-map.js',
   'game.js'
 ];
 const bundled = modules.map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');

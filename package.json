@@ -1,7 +1,7 @@
 {
   "name": "bbang-rush-daejeon",
   "version": "2.0.0",
-  "description": "장터 러쉬 - 대전과 제주를 달려 지역 먹거리를 사고 가게를 운영하는 3D 게임",
+  "description": "장터 러쉬 - 대전과 제주, 부산을 달려 지역 먹거리를 사고 가게를 운영하는 3D 게임",
   "private": true,
   "scripts": {
     "build": "node build.js",
