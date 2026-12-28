@@ -1537,10 +1537,30 @@ function Ea() {
   t.at(null).box(0, 0.056, -0.34, 0.2, 0.012, 0.62);
   b6 = new R1(t.build(), 16, l1, { cast: !1 });
 
-  let i = new A0().set("#fff", { r: 0.4, e: 1, pt: 1 }).add(new A2(1.5, 0.07, 6, 40), y1(0, 0.05, 0, 0, 1, Math.PI / 2, 0));
+  let i = new A0().set("#fff", { r: 0.4, e: 1, pt: 1 }).add(new A2(RENTAL_RING_RADIUS, 0.07, 6, 40), y1(0, 0.05, 0, 0, 1, Math.PI / 2, 0));
   Jt = new R1(i.build(), 6, l1, { cast: !1 });
   S6 = new R1(new A0().set("#fff", { r: 1, e: 1, pt: 1 }).ball(0, 0, 0, 0.13, 0.13, 0.13, 7).build(), 90, l1, { cast: !1 });
   S2.push(Jt.m);
+}
+
+/* ---------------- Rental Station Rings (shared by the run loop and tests) ---------------- */
+// The glowing ring on the ground is the source of truth: its torus radius is RENTAL_RING_RADIUS and the
+// mount check accepts the whole visible ring plus a small step tolerance.
+var RENTAL_RING_RADIUS = 1.5,
+  RENTAL_MOUNT_RADIUS = RENTAL_RING_RADIUS + 0.2;
+// The crash knock-down timer decays to exactly 0 (never negative), so being knocked down always ends.
+function decayDownTimer(down, dt) {
+  return down > 0 ? Math.max(0, down - dt) : 0;
+}
+function rentalStationAt(stations, x, z, radius = RENTAL_MOUNT_RADIUS) {
+  for (const station of stations || []) if (Math.hypot(station.rx - x, station.rz - z) <= radius) return station;
+  return null;
+}
+// Standing inside a rental ring mounts the runner unless counting down, finished, knocked down (down > 0),
+// already riding, airborne (they mount when they land) or holding a just-dismounted ring until stepping out.
+function rentalMountTarget(run, x, z) {
+  if (run.cd > 0 || run.done || run.down > 0 || run.bike || run.air > 0 || run.ringHold) return null;
+  return rentalStationAt(run.dev.sta, x, z);
 }
 
 /* Region rideable transport: each region declares region.transport (name, sign, colors, model, messages). */
@@ -2381,6 +2401,7 @@ var w9 = class {
     this.ph = 0;
     this.st = 100;
     this.down = 0;
+    this.ringHold = 0;
     this.inv = 0;
     this.ok = e.ok ?? 100;
     this.warmCfg = warmthConfig(activeRegion);
@@ -2466,6 +2487,7 @@ var w9 = class {
     if (!this.bike || this.done || this.down > 0) return;
     let e = transportConfig();
     this.ride(!1);
+    this.ringHold = 1;
     this.bt = 0;
     this.shake = Math.max(this.shake, 0.12);
     N0("bell");
@@ -2645,7 +2667,10 @@ var w9 = class {
 
     this.done && ((o = 0), (a = 0));
     this.inv -= e;
-    this.down > 0 && ((this.down -= e), (o = a = 0));
+    if (this.down > 0) {
+      this.down = decayDownTimer(this.down, e);
+      o = a = 0;
+    }
 
     let p = n1.boost && this.st > 1 && a > 0 && !this.lock;
     if (p) {
@@ -2658,7 +2683,7 @@ var w9 = class {
 
     let c = this.nd < 1.7;
     c && this.v > 3 && (this.st = Math.min(100, this.st + 9 * e));
-    if (n1.act && this.bn > 0 && !r && !this.down && !this.done && !(this.bt > 0.4)) {
+    if (n1.act && this.bn > 0 && !r && !(this.down > 0) && !this.done && !(this.bt > 0.4)) {
       this.bn--;
       this.bnUp();
       this.boost();
@@ -2681,7 +2706,7 @@ var w9 = class {
     let x = this.bike ? 2.5 / (1 + this.v * 0.035) : 3 / (1 + Math.max(0, this.v - 5) * 0.045);
     this.h -= this.turn * x * e * (this.bike ? Math.min(1, Math.abs(this.v) / 3 + 0.25) : 1);
 
-    if (n1.jump && !r && !this.down && !this.done) {
+    if (n1.jump && !r && !(this.down > 0) && !this.done) {
       if (this.air <= 0) {
         this.vy = 5.1;
         this.air = 0.01;
@@ -2696,7 +2721,8 @@ var w9 = class {
       }
     }
 
-    if (!r && !this.done && !this.down) {
+    if (this.ringHold && !rentalStationAt(this.dev.sta, s.x, s.z)) this.ringHold = 0;
+    if (!r && !this.done && !(this.down > 0)) {
       for (let P of this.dev.pads) {
         if (P.cd <= 0 && this.air <= 0 && Math.abs(P.x - s.x) < 2 && Math.abs(P.z - s.z) < 2 && Math.hypot(P.x - s.x, P.z - s.z) < (P.t === "j" ? 1.45 : 1.75)) {
           P.cd = 1.6;
@@ -2708,18 +2734,15 @@ var w9 = class {
           }
         }
       }
-      if (!this.bike && this.air <= 0) {
-        for (let P of this.dev.sta) {
-          if (Math.hypot(P.rx - s.x, P.rz - s.z) < 1.7) {
-            let q = transportConfig();
-            this.ride(!0);
-            P.used = 1;
-            this.shake = 0.2;
-            N0("bell");
-            F1(q.mount, "good", 2200);
-            if (!this.o.practice) unlockAch(q.ach);
-          }
-        }
+      const station = rentalMountTarget(this, s.x, s.z);
+      if (station) {
+        let q = transportConfig();
+        this.ride(!0);
+        station.used = 1;
+        this.shake = 0.2;
+        N0("bell");
+        F1(q.mount, "good", 2200);
+        if (!this.o.practice) unlockAch(q.ach);
       }
     }
 

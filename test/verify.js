@@ -747,4 +747,134 @@ assert.equal(G.warmthMood(40, warmCfg).kind, 'lukewarm');
 assert.ok(gameSrc.includes('updateBusanGimmicks(e,') && gameSrc.includes('warmthStep(this.warm, e, this.warmCfg, !!this.bike)'), 'Busan gimmicks must be wired into the running loop');
 console.log('PASS: Busan seagull swarm, jump/boost counterplay and warmth gauge helpers');
 
+// 10. Rental station rings mount the runner on foot in Daejeon, Jeju AND Busan.
+// Regression: the crash knock-down timer used to decay past 0 into a small negative number, while the ring
+// mount, pad, booster and jump guards were written as `!this.down` — so after any crash (e.g. hit by a car)
+// the runner could never mount a rental bike again for the rest of the leg. Guards now test `down > 0`, the
+// timer decays to exactly 0, and the visible ring mesh and the mount check share one radius.
+const ringHelperSrc = gameSrc.slice(
+  gameSrc.indexOf('/* ---------------- Rental Station Rings (shared by the run loop and tests) ---------------- */'),
+  gameSrc.indexOf('/* Region rideable transport:')
+);
+assert.ok(ringHelperSrc.includes('function rentalMountTarget'), 'Missing rental ring mount helpers');
+const RING = vm.runInNewContext(ringHelperSrc + '\n({ RENTAL_RING_RADIUS, RENTAL_MOUNT_RADIUS, decayDownTimer, rentalStationAt, rentalMountTarget });');
+assert.ok(RING.RENTAL_MOUNT_RADIUS > RING.RENTAL_RING_RADIUS && RING.RENTAL_MOUNT_RADIUS <= RING.RENTAL_RING_RADIUS + 0.25,
+  'The mount radius must cover the whole visible ring plus a small step tolerance');
+assert.ok(gameSrc.includes('new A2(RENTAL_RING_RADIUS, 0.07, 6, 40)'), 'The glowing ring mesh must use the shared ring radius');
+assert.ok(!/!this\.down\b/.test(gameSrc), 'Knock-down guards must test down > 0, never !down');
+assert.ok(gameSrc.includes('this.down = decayDownTimer(this.down, e)'), 'The knock-down timer must decay through the clamped helper');
+assert.ok(gameSrc.includes('const station = rentalMountTarget(this, s.x, s.z)'), 'The run loop must mount through the shared ring check');
+assert.ok(gameSrc.includes('if (this.ringHold && !rentalStationAt(this.dev.sta, s.x, s.z)) this.ringHold = 0;'),
+  'A just-dismounted runner must be released from the ring hold once they step out');
+
+// Knock-down timer: a crash (down = 1.25) decays frame by frame and lands on exactly 0, never negative.
+let downTimer = 1.25;
+for (let frame = 0; frame < 200 && downTimer > 0; frame++) downTimer = RING.decayDownTimer(downTimer, 0.03);
+assert.equal(downTimer, 0, 'A crash timer must end at exactly 0, never a negative value');
+assert.equal(RING.decayDownTimer(0, 0.05), 0);
+assert.equal(RING.decayDownTimer(RING.decayDownTimer(0.02, 0.03), 0.03), 0, 'An overshoot frame clamps to 0');
+assert.equal(RING.decayDownTimer(RING.decayDownTimer(1.25, 0.05), 0.05), 1.15, 'An active crash timer keeps counting down');
+
+// Real station rings: rebuild the surface mask the game rasterises (em()) and run the game's own Aa() placement.
+// The three maps are already loaded above: daejeonMap (engine-core literal `In`), district (Jeju) and busanDistrict.
+// Daejeon leg anchors as the scene builds them (engine-core scene data + the Daejeon map hero point).
+const daejeonHero = daejeonMap.hero;
+const ringAnchor = (x, z, nx, nz) => ({ x, z, nx, nz, ry: Math.atan2(nx, nz) });
+const ringAnchorPoint = (n, e, t) => [n.x + Math.cos(n.ry) * e + Math.sin(n.ry) * t, n.z - Math.sin(n.ry) * e + Math.cos(n.ry) * t];
+const daejeonAnchors = {
+  point: ringAnchorPoint, station: ringAnchor(284, -250, -0.931, 0.365),
+  bakery: ringAnchor(daejeonHero.c[0], daejeonHero.c[1], daejeonHero.n[0], daejeonHero.n[1]), lotte: ringAnchor(-285.2, -333.9, 0.7225, -0.6914), lotteOffset: -42,
+  dcc: ringAnchor(289, -191, 0, 1), westStation: ringAnchor(-104, -27.6, 0.96, -0.28), northStation: ringAnchor(35, 32.4, 0.973, -0.23), bridge: daejeonMap.sky
+};
+const ringRegions = [
+  { id: 'daejeon', map: daejeonMap, legs: daejeonRegion.createLegs(daejeonAnchors), zone: 0 },
+  { id: 'jeju', map: district, legs: jejuRegion.legs, zone: 2 },
+  { id: 'busan', map: busanDistrict, legs: busanRegion.legs, zone: 6 }
+];
+const stationPlacementSrc = gameSrc.slice(gameSrc.indexOf('function Aa(n, e, t) {'), gameSrc.indexOf('var Ca = (n, e, t) => {'));
+const routeSamplerSrc = gameSrc.slice(gameSrc.indexOf('var e3 = (n, e) => {'), gameSrc.indexOf(',\n  ai = (n, e, t, s) => {'));
+const distanceSrc = gameSrc.slice(gameSrc.indexOf('function Tm(points) {'), gameSrc.indexOf('for (let n in x3)'));
+function buildSurfaceMask(map) {
+  const W3 = map.b, U4 = W3[2] - W3[0], fe = W3[3] - W3[1];
+  const Gt = new Uint8Array(U4 * fe).fill(1);
+  const fill = (shapes, value) => {
+    for (const poly of shapes || []) for (const ring of poly) {
+      const pts = [];
+      for (let i = 0; i < ring.length; i += 2) pts.push([ring[i] / 10 - W3[0], ring[i + 1] / 10 - W3[1]]);
+      let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity;
+      for (const [x, y] of pts) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+      const y0 = Math.max(0, Math.floor(minY)), y1 = Math.min(fe - 1, Math.ceil(maxY));
+      const x0 = Math.max(0, Math.floor(minX)), x1 = Math.min(U4 - 1, Math.ceil(maxX));
+      for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+        const cx = px + 0.5, cy = py + 0.5;
+        let inside = false;
+        for (let i = 0, k = pts.length - 1; i < pts.length; k = i++) {
+          const xi = pts[i][0], yi = pts[i][1], xk = pts[k][0], yk = pts[k][1];
+          if (((yi > cy) !== (yk > cy)) && (cx < (xk - xi) * (cy - yi) / (yk - yi) + xi)) inside = !inside;
+        }
+        if (inside) Gt[py * U4 + px] = value;
+      }
+    }
+  };
+  fill(map.void, 4); fill(map.ped, 3); fill(map.plaza, 3); fill(map.road, 2); fill(map.blds.map(b => [b.p]), 0);
+  return (x, z) => {
+    const tx = Math.floor(x - W3[0]), tz = Math.floor(z - W3[1]);
+    return tx < 0 || tz < 0 || tx >= U4 || tz >= fe ? 0 : Gt[tz * U4 + tx];
+  };
+}
+let mountedStations = 0;
+for (const { id, map, legs, zone } of ringRegions) {
+  const r2 = buildSurfaceMask(map);
+  const ctx = { f0: map, r2, c1: () => {}, R2: zone };
+  vm.createContext(ctx);
+  vm.runInContext('var Ta = new Set();\n' + distanceSrc + '\n' + routeSamplerSrc + ';\n' + stationPlacementSrc + '\nthis.Aa = Aa; this.Tm = Tm; this.e3 = e3;', ctx);
+  let regionStations = 0;
+  for (const [legId, leg] of Object.entries(legs)) {
+    if (!(leg.stations || leg.tashu || []).length) continue;
+    const P = { p: leg.p, s: ctx.Tm(leg.p) }; P.len = P.s.at(-1);
+    const stations = ctx.Aa(P, ctx.e3, leg).sta;
+    for (const st of stations) {
+      regionStations++; mountedStations++;
+      const label = `${id} leg ${legId} station s=${st.s}`;
+      assert.ok(r2(st.rx, st.rz) === 1 || r2(st.rx, st.rz) === 3, `${label}: the ring centre must sit on walkable ground`);
+      assert.ok(Math.hypot(st.x - st.rx, st.z - st.rz) > RING.RENTAL_MOUNT_RADIUS,
+        `${label}: the bike rack must stand outside the mount circle`);
+      const run = { cd: 0, done: 0, down: 0, air: 0, bike: false, ringHold: 0, ld: true, dev: { sta: stations } };
+      // Walking in from the route side (carrying the box): the runner mounts as soon as they step inside the ring.
+      const dx = st.x - st.rx, dz = st.z - st.rz, reach = Math.hypot(dx, dz), ux = dx / reach, uz = dz / reach;
+      let mounted = null, mountDist = Infinity;
+      for (let step = 40; step >= 0 && !mounted; step--) {
+        const x = st.rx - ux * step * 0.1, z = st.rz - uz * step * 0.1;
+        const hit = RING.rentalMountTarget(run, x, z);
+        if (hit) { mounted = hit; mountDist = Math.hypot(hit.rx - x, hit.rz - z); }
+      }
+      assert.equal(mounted, st, `${label}: walking into the visible ring must mount the runner`);
+      assert.ok(mountDist <= RING.RENTAL_MOUNT_RADIUS, `${label}: the mount must trigger inside the mount radius`);
+      // Standing dead centre, and near the ring\'s visible edge on the sidewalk side.
+      assert.equal(RING.rentalMountTarget(run, st.rx, st.rz), st, `${label}: standing at the ring centre must mount`);
+      const px = -uz, pz = ux;
+      for (const side of [1, -1]) {
+        const ex = st.rx + px * RING.RENTAL_RING_RADIUS * 0.97 * side, ez = st.rz + pz * RING.RENTAL_RING_RADIUS * 0.97 * side;
+        assert.equal(RING.rentalMountTarget(run, ex, ez), st, `${label}: standing inside the ring edge must mount`);
+      }
+      assert.equal(RING.rentalMountTarget(run, st.rx - ux * (RING.RENTAL_MOUNT_RADIUS + 0.4), st.rz - uz * (RING.RENTAL_MOUNT_RADIUS + 0.4)), null,
+        `${label}: standing outside the ring must stay on foot`);
+      // Regression: after a crash knock-down the timer must end at 0 and the ring must mount again.
+      const crashed = { ...run, down: 1.25 };
+      assert.equal(RING.rentalMountTarget(crashed, st.rx, st.rz), null, `${label}: no mounting while knocked down`);
+      for (let frame = 0; frame < 200 && crashed.down > 0; frame++) crashed.down = RING.decayDownTimer(crashed.down, 0.03);
+      assert.equal(crashed.down, 0, `${label}: the crash timer must land on 0`);
+      assert.equal(RING.rentalMountTarget(crashed, st.rx, st.rz), st, `${label}: after a crash the ring must mount again`);
+      // Already riding, airborne (lands first) or just dismounted inside the ring: no immediate re-mount.
+      assert.equal(RING.rentalMountTarget({ ...run, bike: true }, st.rx, st.rz), null, `${label}: riders are left alone`);
+      assert.equal(RING.rentalMountTarget({ ...run, air: 1 }, st.rx, st.rz), null, `${label}: an airborne runner mounts on landing`);
+      assert.equal(RING.rentalMountTarget({ ...run, ringHold: 1 }, st.rx, st.rz), null, `${label}: a just-dismounted runner steps out first`);
+      assert.equal(RING.rentalStationAt(stations, st.rx - ux * 6, st.rz - uz * 6), null, `${label}: stepping out of the ring clears the hold`);
+    }
+  }
+  assert.ok(regionStations > 0, `${id}: expected at least one rental station ring placed along its legs`);
+}
+assert.ok(mountedStations >= 3, 'Expected rental station rings verified in Daejeon, Jeju and Busan');
+console.log(`PASS: rental station rings mount on foot after walking in, at the centre/edge, with the box and after a crash (${mountedStations} rings across Daejeon, Jeju, Busan)`);
+
 console.log('ALL VERIFICATION CHECKS PASSED!');
