@@ -4426,11 +4426,11 @@ function drawStationFryer(f, r, z, i) {
   f.set("#ff7b2a", { r: 0.4, e: 0.9 }).ball(r + 0.58, 0.7, z + 0.675, 0.035, 0.035, 0.03, 7);
   // 기름솥 테두리와 황금빛 기름
   f.set("#7f8a91", { r: 0.35, me: 0.6 }).rbox(r - 0.26, 1.15, z, 1.58, 0.18, 1.12, 0.03);
-  f.set("#34404a", { r: 0.4, me: 0.4 }).rbox(r - 0.26, 1.15, z, 1.42, 0.16, 0.96, 0.02);
-  f.set("#dfa02e", { r: 0.28, e: 0.5 }).rbox(r - 0.26, 1.17, z, 1.3, 0.1, 0.84, 0.02);
+  f.set("#34404a", { r: 0.4, me: 0.4 }).rbox(r - 0.26, 1.14, z, 1.42, 0.14, 0.96, 0.02);
+  f.set("#dfa02e", { r: 0.28, e: 0.5 }).rbox(r - 0.26, 1.18, z, 1.32, 0.08, 0.86, 0.02);
   f.set("#ffe18a", { r: 0.25, e: 0.95 });
   for (const [bx, bz, bs] of [[-0.92, -0.2, 0.05], [-0.74, 0.16, 0.04], [-0.56, -0.08, 0.055], [-0.36, -0.28, 0.04], [-0.18, 0.24, 0.045], [0.06, 0.02, 0.05], [-0.66, 0.3, 0.035], [-0.3, 0.08, 0.035]]) {
-    f.ball(r + bx, 1.235, z + bz, bs, bs * 0.6, bs, 7);
+    f.ball(r + bx, 1.24, z + bz, bs, bs * 0.6, bs, 7);
   }
   // 철망 튀김 바구니 (기름에 잠긴 채)
   const bx = r - 0.26, bz = z, by = 1.14;
@@ -5003,7 +5003,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
           a.st += e;
           if (a.st >= steam.rate) {
             a.st = 0;
-            this.pf.add(a.x + x0(-steam.x, steam.x), steam.y, a.z - 1.47 + steam.z, 2, steam.spread);
+            this.pf.add(a.x + x0(-steam.x, steam.x), steam.y, a.z - 1.47 + steam.z, 1, steam.spread);
           }
         }
         for (let c = 0; c < a.n; c++) {
