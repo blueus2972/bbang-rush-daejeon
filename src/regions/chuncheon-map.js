@@ -331,7 +331,7 @@ function buildChuncheonLandmarks() {
   for (const cx of ITX_CAR_CENTERS) for (const dx of ITX_DOOR_OFFSETS) for (const side of [-1, 1]) {
     const panel = new O0(doorGeo, k3);
     const baseX = cx + dx + side * 0.36;
-    panel.position.set(baseX, 1.55, -1.52);
+    panel.position.set(baseX, 1.68, -1.52);
     panel.castShadow = true;
     train.add(panel);
     chuncheonTrain.doors.push({ mesh: panel, baseX, dir: side });
