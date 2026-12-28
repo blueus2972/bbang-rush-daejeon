@@ -75,7 +75,7 @@ assert.equal(firstCollision[1], null);
 console.log('PASS: traffic collisions are initialized on map entry');
 
 // Check regional data before the WebGL engine starts.
-const regionSource = ['daejeon.js', 'jeju.js', 'busan.js', 'chuncheon.js', 'index.js'].map(file =>
+const regionSource = ['daejeon.js', 'jeju.js', 'busan.js', 'chuncheon.js', 'index.js', 'streetscape.js'].map(file =>
   fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', file), 'utf8')
 ).join('\n');
 const regions = vm.runInNewContext(regionSource + '\nREGIONS;');
@@ -1195,5 +1195,155 @@ for (const { id, map, legs, zone } of ringRegions) {
 }
 assert.ok(mountedStations >= 3, 'Expected rental station rings verified in Daejeon, Jeju, Busan and Chuncheon');
 console.log(`PASS: rental station rings mount on foot after walking in, at the centre/edge, with the box and after a crash (${mountedStations} rings across Daejeon, Jeju, Busan, Chuncheon)`);
+
+// 11. Regional streetscapes (Jeju 돌담·유채꽃·돌하르방·등대, Busan 광안대교·감천 파스텔·포차·아케이드, Chuncheon
+//     소양2교·스카이워크·오리배·닭갈비 아치·감자빵 테라스): every new roadside prop must stay outside the walking
+//     corridors, crosswalk zones, store sites and roads, and no leg centreline point may hit a building box.
+{
+  const legDistance = legs => {
+    const segs = [];
+    for (const leg of Object.values(legs)) for (let i = 1; i < leg.p.length; i++) segs.push([leg.p[i - 1][0], leg.p[i - 1][1], leg.p[i][0], leg.p[i][1]]);
+    return (x, z) => Math.min(...segs.map(([ax, az, bx, bz]) => {
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - ax - dx * t, z - az - dz * t);
+    }));
+  };
+  const inFlat = (px, pz, flat) => {
+    let inside = false;
+    const n = flat.length / 2;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = flat[i * 2] / 10, zi = flat[i * 2 + 1] / 10, xj = flat[j * 2] / 10, zj = flat[j * 2 + 1] / 10;
+      if ((zi > pz) !== (zj > pz) && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const pointAt = (pts, s) => {
+    let acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1];
+      const L = Math.hypot(bx - ax, bz - az) || 1e-4;
+      if (s <= acc + L || i === pts.length - 1) {
+        const t = Math.max(0, Math.min(1, (s - acc) / L)), tx = (bx - ax) / L, tz = (bz - az) / L;
+        return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, tx, tz, nx: -tz, nz: tx };
+      }
+      acc += L;
+    }
+  };
+  const CORRIDOR = 4.8;
+  const expectClear = (label, x, z, pad, dpath) => {
+    const d = dpath(x, z);
+    assert.ok(d >= CORRIDOR + pad - 1e-6, `${label}: (${x.toFixed(1)}, ${z.toFixed(1)}) is ${d.toFixed(2)}m from a route (needs ${(CORRIDOR + pad).toFixed(2)})`);
+  };
+  const checkBlocks = (label, map, legs, blocksToSkip) => {
+    let hits = 0, pts = 0;
+    for (const leg of Object.values(legs)) {
+      const p = leg.p;
+      for (let i = 1; i < p.length; i++) {
+        const L = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), n = Math.ceil(L / 0.5);
+        for (let k = 0; k <= n; k++) {
+          const x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k / n, z = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k / n;
+          pts++;
+          if (map.blds.some(b => inFlat(x, z, b.p))) hits++;
+        }
+      }
+    }
+    assert.equal(hits, 0, `${label}: ${hits}/${pts} leg centreline points lie inside a building collision box`);
+  };
+  // --- Jeju ---
+  {
+    const map = district, P = map.props, dpath = legDistance(jejuRegion.legs);
+    assert.ok(P.walls.length >= 60, `Jeju: expected basalt 돌담 wall runs (${P.walls.length})`);
+    assert.ok(P.canola.length >= 60, `Jeju: expected canola flower beds (${P.canola.length})`);
+    assert.ok(P.dolhareubang.length >= 8, `Jeju: expected Dol Hareubang statues (${P.dolhareubang.length})`);
+    assert.ok(P.tetrapods.length >= 30, `Jeju: expected coastal tetrapods (${P.tetrapods.length})`);
+    assert.ok(P.palms.length >= 6, 'Jeju: expected extra coastal palms');
+    assert.ok(map.arch && map.arch.roof && map.arch.low && map.arch.tintA, 'Jeju: missing coastal facade palette');
+    assert.equal(typeof map.plantTrees, 'function', 'Jeju: missing palm/tangerine tree planter');
+    for (const [x1, z1, x2, z2] of P.walls) {
+      const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.ceil(len));
+      for (let i = 0; i <= n; i++) expectClear('Jeju wall', x1 + (x2 - x1) * i / n, z1 + (z2 - z1) * i / n, 0.36, dpath);
+    }
+    for (const [x, z] of P.canola) expectClear('Jeju canola', x, z, 0.6, dpath);
+    for (const [x, z] of P.dolhareubang) expectClear('Jeju dolhareubang', x, z, 0.72, dpath);
+    for (let i = 0; i < P.palms.length; i += 2) expectClear('Jeju palm', P.palms[i], P.palms[i + 1], 0.3, dpath);
+    expectClear('Jeju lighthouse', P.lighthouse[0], P.lighthouse[1], 2.6, dpath);
+    const leg8 = jejuRegion.legs[P.canopy.leg].p;
+    for (let s = P.canopy.from; s <= P.canopy.to + 1e-6; s += 7.4) {
+      const p = pointAt(leg8, Math.min(s, P.canopy.to));
+      for (const o of [-5.8, 5.8]) expectClear('Jeju market arcade post', p.x + p.nx * o, p.z + p.nz * o, 0.3, dpath);
+    }
+    for (const [key, range] of Object.entries(P.decks)) {
+      const site = map.sites[key];
+      const cx = (site[0] + site[4]) / 2, cz = (site[1] + site[5]) / 2;
+      assert.ok(range[1] - range[0] >= 4, `Jeju deck for ${key} is too narrow`);
+      for (let dx = range[0]; dx <= range[1] + 1e-6; dx += 0.9) for (const dz of [7.6, 9.0, 10.4, 10.8]) {
+        expectClear(`Jeju ${key} cafe deck`, cx + dx, cz + dz, 0.4, dpath);
+      }
+    }
+    checkBlocks('Jeju', map, jejuRegion.legs);
+    console.log(`PASS: Jeju streetscape props (${P.walls.length} 돌담 walls, ${P.canola.length} canola beds, ${P.dolhareubang.length} Dol Hareubang, ${P.tetrapods.length} tetrapods, ${P.palms.length / 2} extra palms) clear of every route`);
+  }
+  // --- Busan ---
+  {
+    const map = busanDistrict, P = map.props, dpath = legDistance(busanRegion.legs);
+    assert.ok(P.gamcheon.length >= 20, `Busan: expected 감천문화마을 pastel houses (${P.gamcheon.length})`);
+    assert.ok(P.tents.length >= 10, `Busan: expected 포차 tents (${P.tents.length})`);
+    assert.ok(P.neon.length >= 8, `Busan: expected neon signboards (${P.neon.length})`);
+    assert.ok(P.bunting.length >= 4, `Busan: expected BIFF bunting strings (${P.bunting.length})`);
+    assert.ok(P.beachParasols.length >= 10 && P.beachPalms.length >= 8, 'Busan: expected Haeundae parasols and palms');
+    assert.ok(map.arch && map.arch.roof && map.arch.tintA, 'Busan: missing pastel facade palette');
+    assert.equal(typeof map.plantTrees, 'function', 'Busan: missing camellia/palm tree planter');
+    for (const [x, z, ry] of P.tents) {
+      const cos = Math.cos(ry), sin = Math.sin(ry);
+      for (const lx of [-1.95, 1.95]) for (const lz of [-1.55, 1.55]) expectClear('Busan tent', x + lx * cos + lz * sin, z - lx * sin + lz * cos, 0.37, dpath);
+    }
+    for (const [x, z] of P.neon) expectClear('Busan neon sign', x, z, 0.3, dpath);
+    for (const [x, z, tx, tz] of P.bunting) {
+      expectClear('Busan bunting post', x - tz * 5.85, z + tx * 5.85, 0.27, dpath);
+      expectClear('Busan bunting post', x + tz * 5.85, z - tx * 5.85, 0.27, dpath);
+    }
+    for (const [x, z] of P.banners) expectClear('Busan BIFF banner', x, z, 0.3, dpath);
+    const leg14 = busanRegion.legs[P.arcade.leg].p;
+    for (let s = P.arcade.from; s <= P.arcade.to + 1e-6; s += 8) {
+      const p = pointAt(leg14, Math.min(s, P.arcade.to));
+      for (const o of [-5.8, 5.8]) expectClear('Busan arcade post', p.x + p.nx * o, p.z + p.nz * o, 0.3, dpath);
+    }
+    for (const [x, z] of P.beachParasols) expectClear('Busan parasol', x, z, 0.2, dpath);
+    for (const [x, z] of P.beachPalms) expectClear('Busan beach palm', x, z, 0.3, dpath);
+    for (let x = 186; x <= 360; x += 6) { expectClear('Busan boardwalk', x, 232.3, 0, dpath); expectClear('Busan boardwalk rail', x, 238.9, 0, dpath); }
+    for (const [x, , z, w, , d] of P.gamcheon) for (const sx of [-1, 1]) for (const sz of [-1, 1]) expectClear('Busan gamcheon house', x + sx * w / 2, z + sz * d / 2, 0, dpath);
+    checkBlocks('Busan', map, busanRegion.legs);
+    console.log(`PASS: Busan streetscape props (${P.gamcheon.length} 감천 pastel houses, ${P.tents.length} 포차 tents, ${P.neon.length} neon signs, ${P.bunting.length} bunting strings, ${P.beachParasols.length} beach parasols) clear of every route`);
+  }
+  // --- Chuncheon ---
+  {
+    const map = chuncheonDistrict, P = map.props, dpath = legDistance(chuncheonRegion.legs);
+    assert.ok(P.dakgalbiArch, 'Chuncheon: missing 명동 닭갈비 골목 welcome arch');
+    assert.ok(P.marketArch, 'Chuncheon: missing 중앙시장 entrance arch');
+    assert.ok(P.lanternStrings.length >= 2, `Chuncheon: expected lantern strings (${P.lanternStrings.length})`);
+    assert.ok(P.terrace && P.terracePoles.length === 3, 'Chuncheon: missing 감자빵 카페 terrace');
+    assert.ok(P.duckBoats.length >= 6, `Chuncheon: expected 오리배 pedal boats (${P.duckBoats.length})`);
+    assert.ok(map.arch && map.arch.roof && map.arch.tintA, 'Chuncheon: missing brick/giwa facade palette');
+    assert.equal(typeof map.plantTrees, 'function', 'Chuncheon: missing maple/ginkgo/birch tree planter');
+    for (const arch of [P.dakgalbiArch, P.marketArch]) {
+      expectClear('Chuncheon arch post', arch.x - arch.tz * 5.85, arch.z + arch.tx * 5.85, 0.34, dpath);
+      expectClear('Chuncheon arch post', arch.x + arch.tz * 5.85, arch.z - arch.tx * 5.85, 0.34, dpath);
+    }
+    for (const [x, z, tx, tz] of P.lanternStrings) {
+      expectClear('Chuncheon lantern post', x - tz * 5.85, z + tx * 5.85, 0.28, dpath);
+      expectClear('Chuncheon lantern post', x + tz * 5.85, z - tx * 5.85, 0.28, dpath);
+    }
+    const [tx0, tz0, tx1, tz1] = P.terrace;
+    for (let x = tx0; x <= tx1 + 1e-6; x += 0.9) for (let z = tz0; z <= tz1 + 1e-6; z += 0.9) expectClear('Chuncheon cafe terrace', x, z, 0.4, dpath);
+    for (const [x, z] of P.terracePoles) expectClear('Chuncheon string-light pole', x, z, 0.22, dpath);
+    for (let x = 118; x <= 200; x += 6) { expectClear('Chuncheon lakeside boardwalk', x, 291.6, 0, dpath); expectClear('Chuncheon lakeside boardwalk', x, 297.6, 0, dpath); }
+    expectClear('Chuncheon skywalk portal', P.skywalk.x - 3.1, P.skywalk.from - 0.3, 0, dpath);
+    expectClear('Chuncheon skywalk portal', P.skywalk.x + 3.1, P.skywalk.from - 0.3, 0, dpath);
+    for (const [, z] of P.duckBoats) assert.ok(z > 300, `Chuncheon duck boat at z ${z} must float on the lake`);
+    checkBlocks('Chuncheon', map, chuncheonRegion.legs);
+    console.log(`PASS: Chuncheon streetscape props (닭갈비 arch, 중앙시장 arch, ${P.lanternStrings.length} lantern strings, cafe terrace, ${P.duckBoats.length} 오리배, skywalk & 소양2교) clear of every route`);
+  }
+}
 
 console.log('ALL VERIFICATION CHECKS PASSED!');

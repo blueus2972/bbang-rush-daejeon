@@ -14,6 +14,7 @@ const modules = [
   'regions/busan.js',
   'regions/chuncheon.js',
   'regions/index.js',
+  'regions/streetscape.js',
   'engine-core.js',
   'regions/jeju-map.js',
   'regions/busan-map.js',

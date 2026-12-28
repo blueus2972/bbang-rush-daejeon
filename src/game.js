@@ -553,6 +553,8 @@ var f9 = {
 function x6(n) {
   Qd = n;
   let e = f9[n] || f9.day, t = Wn.userData.u;
+  // Regional atmosphere tint (Jeju turquoise coast, Busan sea-blue, Chuncheon crisp lake air).
+  if (f0 && f0.atmo && f0.atmo[n]) e = { ...e, ...f0.atmo[n] };
   Ze.set(...e.sun).normalize();
   t.sun.value.copy(Ze);
   t.sc.value.set(e.sc).multiplyScalar(e.night > 0.9 ? 0.04 : 1);
