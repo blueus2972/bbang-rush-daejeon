@@ -203,6 +203,119 @@ for (const [id, leg] of Object.entries(busanRegion.legs)) {
 }
 console.log('PASS: Busan region schema, stores, ten products, gimmicks, transport and tycoon');
 
+// Tycoon station models: every Jeju and Busan production station names an explicit cooking/packing
+// station kind (no bakery oven for eomuk, gukbap, milmyeon, citrus or rice cakes), Daejeon keeps
+// the oven, the labels follow the station kinds, and every kind has a bounded voxel builder.
+const stationSrc = gameSrc.slice(
+  gameSrc.indexOf('/* ---------------- Tycoon Station Models ---------------- */'),
+  gameSrc.indexOf('/* ---------------- Tycoon Station Models: end ---------------- */')
+);
+assert.ok(stationSrc.length > 1000, 'Missing tycoon station models');
+const ST = vm.runInNewContext(stationSrc + '\n({ STATION_KINDS, STATION_DRAWERS, stationKind, stationKinds, stationLabels, fillStationTokens });', { y1: (...args) => args });
+const expectedStations = {
+  jeju: {
+    jejuMandarin: 'citrusSorter', jejuOmegi: 'steamer', jejuHallabong: 'citrusSorter', jejuOilCake: 'steamer',
+    jejuPorkCroquette: 'fryer', jejuMochi: 'steamer', jejuCitrusGift: 'packTable'
+  },
+  busan: {
+    busanEomukCroquette: 'fryer', busanEomukSet: 'pot', busanSeedHotteok: 'griddle',
+    busanGukbapKit: 'packTable', busanYubu: 'pot', busanBungeoppang: 'grill', busanGiftBox: 'packTable'
+  }
+};
+for (const [regionId, expected] of Object.entries(expectedStations)) {
+  const region = regions.find(r => r.id === regionId);
+  const shop = region.tycoon;
+  assert.deepEqual(Object.keys(shop.production).sort(), Object.keys(expected).sort(), `${regionId}: production station list changed`);
+  for (const [key, kind] of Object.entries(expected)) {
+    const entry = shop.production[key];
+    assert.equal(entry[2], kind, `${regionId} ${key}: station kind must be explicit`);
+    assert.ok(ST.STATION_KINDS[kind], `${regionId} ${key}: unknown station kind ${kind}`);
+    assert.ok(ST.STATION_DRAWERS[kind], `${regionId} ${key}: no voxel builder for ${kind}`);
+    assert.equal(ST.stationKind(shop, key), kind, `${regionId} ${key}: resolved station kind`);
+    assert.notEqual(kind, 'oven', `${regionId} ${key}: must not use the bakery oven`);
+  }
+  assert.ok(ST.stationKinds(shop).every(kind => kind !== 'oven' && kind !== 'cold'), `${regionId}: no bakery oven or cold case in the market shop`);
+  const labels = ST.stationLabels(shop);
+  const hint = ST.fillStationTokens(shop.supplyHint, shop);
+  assert.ok(!hint.includes('{station}') && !hint.includes('오븐'), `${regionId}: supply hint must name the real stations`);
+  for (const label of labels) {
+    assert.ok(hint.includes(label), `${regionId}: supply hint is missing the ${label} station`);
+    assert.ok(ST.fillStationTokens(shop.supplyUpgrade[0], shop).includes(label), `${regionId}: upgrade label is missing the ${label} station`);
+  }
+  const upgradeName = ST.fillStationTokens(shop.supplyUpgrade[0], shop);
+  assert.ok(!upgradeName.includes('{station}') && !upgradeName.includes('오븐'), `${regionId}: upgrade label must follow the station kinds`);
+  for (const [key, name] of shop.facilities) {
+    if (shop.production[key]) assert.ok(name.includes(ST.STATION_KINDS[shop.production[key][2]].label), `${regionId} ${key}: facility label "${name}" must name its station`);
+  }
+}
+const daejeonShop = regions.find(r => r.id === 'daejeon').tycoon;
+for (const key of ['soboro', 'chive', 'echo', 'baguette']) {
+  assert.equal(daejeonShop.production[key].length, 2, `Daejeon ${key}: bakery items keep the default oven`);
+  assert.equal(ST.stationKind(daejeonShop, key), 'oven', `Daejeon ${key}: must keep the bakery oven`);
+}
+for (const key of ['roll', 'siru']) assert.equal(ST.stationKind(daejeonShop, key), 'cold', `Daejeon ${key}: keeps the cold showcase`);
+assert.ok(daejeonShop.supplyHint.includes('오븐') && daejeonShop.supplyUpgrade[0].includes('오븐'), 'Daejeon bakery copy keeps the oven');
+assert.equal(ST.fillStationTokens(daejeonShop.supplyHint, daejeonShop), daejeonShop.supplyHint, 'Daejeon hint is unchanged');
+for (const kind of ['fryer', 'pot', 'steamer', 'griddle', 'grill']) assert.ok(ST.STATION_KINDS[kind].steam, `${kind} should give off steam`);
+for (const kind of ['packTable', 'citrusSorter']) assert.equal(ST.STATION_KINDS[kind].steam, undefined, `${kind} should not give off steam`);
+assert.ok(gameSrc.includes('STATION_DRAWERS[kind](f, r, t3 - 0.35, i, this.spec)'), 'make() must draw the station model kind');
+assert.ok(gameSrc.includes('const kind = STATION_DRAWERS[type] ? type : type === "cold" ? "cold" : "oven"'), 'unknown station kinds fall back to the oven');
+assert.ok(gameSrc.includes('STATION_KINDS[stationKind(this.spec, a.k)].steam'), 'cooking stations must emit steam while running');
+assert.ok(gameSrc.includes('fillStationTokens(spec.supplyUpgrade[0], spec)'), 'upgrade label must follow the station kinds');
+assert.ok(gameSrc.includes('fillStationTokens(this.spec.supplyHint, this.spec)'), 'tutorial hint must follow the station kinds');
+assert.ok(!gameSrc.includes('f.set("#f5e2bd", { r: 0.72 }).rbox(r, 0.82, t3 - 0.28, 2.38, 1.62, 1.34, 0.11)'), 'Generic Jeju production counter must be gone');
+// Run every drawer against a recording brick builder: solid parts, finite numbers, no NaN and within the 2.3-wide station bay.
+const profiles = [
+  { c: '#f9942b', model: 'citrus' }, { c: '#ed792a', model: 'hallabong' }, { c: '#c56639', model: 'parcel' },
+  { c: '#3f88c5', model: 'busanGiftBox' }, { c: '#835a67', model: 'riceCake' }, { c: '#d6a04c', model: 'bungeoppang' }
+];
+for (const kind of Object.keys(ST.STATION_DRAWERS)) {
+  for (const product of profiles) {
+    let local = false;
+    const calls = [];
+    const rec = {
+      set(...a) { calls.push(['set', ...a]); return rec; },
+      at(m) { local = !!m; calls.push(['at', m]); return rec; },
+      box(...a) { calls.push(['box', local, ...a]); return rec; },
+      rbox(...a) { calls.push(['rbox', local, ...a]); return rec; },
+      cyl(...a) { calls.push(['cyl', local, ...a]); return rec; },
+      ball(...a) { calls.push(['ball', local, ...a]); return rec; },
+      bar(...a) { calls.push(['bar', local, ...a]); return rec; }
+    };
+    ST.STATION_DRAWERS[kind](rec, 0, -7.05, product, jejuRegion.tycoon);
+    assert.equal(local, false, `${kind}: rotated at() frame must be reset with at(null)`);
+    const solids = calls.filter(c => c[0] !== 'set' && c[0] !== 'at');
+    assert.ok(solids.length >= 12, `${kind}: too few voxel parts (${solids.length})`);
+    for (const c of calls) {
+      if (c[0] === 'at') continue;
+      for (const v of c.slice(c[0] === 'set' ? 1 : 2)) {
+        if (Array.isArray(v)) assert.ok(v.length === 3 && v.every(Number.isFinite), `${kind}: invalid bar coordinate`);
+        else if (typeof v === 'number') assert.ok(Number.isFinite(v), `${kind}: non-finite number`);
+      }
+    }
+    const checkBox = (tag, x, y, z, hw, hh, hd) => {
+      assert.ok(Math.abs(x) + hw <= 1.21, `${kind} ${tag}: x ${x} + ${hw} leaves the station bay`);
+      assert.ok(z - hd >= -7.96 && z + hd <= -6.05, `${kind} ${tag}: z ${z}±${hd} blocks the pickup counter`);
+      assert.ok(y + hh <= 2.2, `${kind} ${tag}: y ${y} + ${hh} rises above the shop wall`);
+    };
+    for (const c of solids) {
+      if (c[1]) continue;
+      const [, tag, ...a] = c;
+      if (tag === 'box' || tag === 'rbox') checkBox(tag, a[0], a[1], a[2], a[3] / 2, a[4] / 2, a[5] / 2);
+      else if (tag === 'cyl') checkBox(tag, a[0], a[1], a[2], Math.max(a[3], a[4]), a[5] / 2, Math.max(a[3], a[4]));
+      else if (tag === 'ball') checkBox(tag, a[0], a[1], a[2], a[3], a[4], a[5]);
+      else if (tag === 'bar') {
+        for (const p of [a[0], a[1]]) {
+          assert.ok(Math.abs(p[0]) + a[2] <= 1.21, `${kind} bar: x ${p[0]} leaves the station bay`);
+          assert.ok(p[2] - a[2] >= -7.96 && p[2] + a[2] <= -6.05, `${kind} bar: z ${p[2]} blocks the pickup counter`);
+          assert.ok(p[1] + a[2] <= 2.2, `${kind} bar: y ${p[1]} rises above the shop wall`);
+        }
+      }
+    }
+  }
+}
+console.log('PASS: Jeju and Busan tycoon stations use explicit non-oven station models with dynamic labels');
+
 const jejuMap = fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', 'jeju-map.js'), 'utf8');
 const district = vm.runInNewContext(regionSource + '\n' + jejuMap.split('function installJejuMap()')[0] + '\njejuDistrict();');
 assert.ok(district.blds.length >= 100, 'Jeju streets should have buildings along the routes');

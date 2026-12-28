@@ -119,27 +119,27 @@ const JEJU_REGION = {
     accent: "#28655e",
     transport: "여객선",
     nextArrival: "다음 배",
-    supplyHint: "준비대 앞에서 <b>포장된 특산물</b>을 받으세요",
-    supplyUpgrade: ["포장 작업대", "준비 속도 {v}%"],
+    supplyHint: "{station} 앞에서 <b>포장된 특산물</b>을 받으세요",
+    supplyUpgrade: ["{station} 설비", "준비 속도 {v}%"],
     firstProduct: "jejuMandarin",
     production: {
-      jejuMandarin: [-10.65, -10.6], jejuOmegi: [-7.2, -7.2], jejuHallabong: [-3.75, -3.8],
-      jejuOilCake: [-0.3, -0.4], jejuPorkCroquette: [3.15, 3], jejuMochi: [6.6, 6.7], jejuCitrusGift: [10.2, 10.3]
+      jejuMandarin: [-10.65, -10.6, "citrusSorter"], jejuOmegi: [-7.2, -7.2, "steamer"], jejuHallabong: [-3.75, -3.8, "citrusSorter"],
+      jejuOilCake: [-0.3, -0.4, "steamer"], jejuPorkCroquette: [3.15, 3, "fryer"], jejuMochi: [6.6, 6.7, "steamer"], jejuCitrusGift: [10.2, 10.3, "packTable"]
     },
     wingRequired: ["jejuMochi", "jejuCitrusGift", "run3"],
     facilities: [
       ["cash1", "계산 직원", 12e3, -10.7, 1.7],
-      ["jejuOmegi", "오메기떡 포장대", 26e3],
+      ["jejuOmegi", "오메기떡 찜기", 26e3],
       ["run1", "진열 직원", 48e3, -10.6, -3.6],
-      ["jejuHallabong", "한라봉 포장대", 9e4],
+      ["jejuHallabong", "한라봉 선별대", 9e4],
       ["reg2", "계산대 하나 더", 15e4, -0.6, 4.4],
-      ["jejuOilCake", "제주 기름떡 포장대", 24e4],
+      ["jejuOilCake", "제주 기름떡 찜기", 24e4],
       ["run2", "진열 직원 둘째", 33e4, -4.6, -3.6],
-      ["jejuPorkCroquette", "흑돼지 고로케 포장대", 42e4],
+      ["jejuPorkCroquette", "흑돼지 고로케 튀김기", 42e4],
       ["wing", "선물 코너 확장", 52e4, 2.9, 1.6],
-      ["jejuMochi", "감귤모찌 포장대", 7e5],
+      ["jejuMochi", "감귤모찌 찜기", 7e5],
       ["run3", "진열 직원 셋째", 95e4, 4.6, -3.6],
-      ["jejuCitrusGift", "감귤 선물 상자 작업대", 14e5],
+      ["jejuCitrusGift", "감귤 선물 상자 포장대", 14e5],
       ["gold", "제주 대표 선물가게 간판", 3e6, 2.9, 3.4]
     ],
     ranks: [

@@ -4373,6 +4373,310 @@ var ci = S0("#ffc93c"), L9 = S0("#6fd08a"), Vm = S0("#6db4ff"),
     }
   };
 
+/* ---------------- Tycoon Station Models ---------------- */
+// Tycoon production items name their station kind as the third entry of
+// region.tycoon.production[key] = [machineX, shelfX, kind]. Daejeon's bakery items
+// leave it empty and keep the bakery oven; "cold" keeps the refrigerated showcase.
+// The kind chooses the voxel machine and the station label used in hints and upgrades.
+const STATION_KINDS = {
+  oven:         { label: "오븐" },
+  cold:         { label: "냉장 진열대" },
+  fryer:        { label: "튀김기", steam: { y: 1.5, x: 0.55, z: 0.28, rate: 0.5, spread: 0.3 } },
+  pot:          { label: "어묵솥", steam: { y: 1.7, x: 0.6, z: 0.24, rate: 0.45, spread: 0.34 } },
+  steamer:      { label: "찜기", steam: { y: 1.95, x: 0.28, z: 0.2, rate: 0.4, spread: 0.3 } },
+  griddle:      { label: "철판", steam: { y: 1.26, x: 0.62, z: 0.3, rate: 0.85, spread: 0.34 } },
+  grill:        { label: "붕어빵 틀", steam: { y: 1.5, x: 0.5, z: 0.3, rate: 0.7, spread: 0.32 } },
+  packTable:    { label: "포장대" },
+  citrusSorter: { label: "선별대" }
+};
+
+function stationKind(spec, key) {
+  const entry = spec.production[key];
+  const kind = entry && entry[2];
+  return STATION_KINDS[kind] ? kind : "oven";
+}
+
+function stationKinds(spec) {
+  const kinds = [];
+  for (const key of Object.keys(spec.production)) {
+    const kind = stationKind(spec, key);
+    if (!kinds.includes(kind)) kinds.push(kind);
+  }
+  return kinds;
+}
+
+function stationLabels(spec) {
+  return stationKinds(spec).map(kind => STATION_KINDS[kind].label);
+}
+
+function fillStationTokens(text, spec) {
+  return text && text.includes("{station}") ? text.replace(/\{station\}/g, stationLabels(spec).join("·")) : text;
+}
+
+// 튀김기: 스테인리스 기름솥, 철망 바구니와 손잡이, 노르스름한 기름 방울
+function drawStationFryer(f, r, z, i) {
+  f.set("#8b969d", { r: 0.4, me: 0.5 }).box(r, 0.07, z, 2.06, 0.14, 1.26);
+  f.set("#c7d0d6", { r: 0.3, me: 0.62 }).rbox(r, 0.56, z, 2.1, 0.98, 1.3, 0.06);
+  f.set("#edf2f4", { r: 0.25, me: 0.55 }).rbox(r, 1.04, z, 2.14, 0.08, 1.34, 0.035);
+  // 앞면 온도 조절판과 표시등
+  f.set("#2f383e", { r: 0.5, me: 0.3 }).rbox(r, 0.7, z + 0.655, 1.24, 0.32, 0.04, 0.02);
+  f.set("#ff7b2a", { r: 0.4, e: 0.9 }).box(r - 0.42, 0.7, z + 0.68, 0.16, 0.08, 0.02);
+  f.set("#ffc94a", { r: 0.4, e: 0.9 }).box(r - 0.2, 0.7, z + 0.68, 0.16, 0.08, 0.02);
+  f.set("#d7dee2", { r: 0.3, me: 0.55 }).ball(r + 0.14, 0.7, z + 0.675, 0.06, 0.06, 0.04, 9).ball(r + 0.36, 0.7, z + 0.675, 0.06, 0.06, 0.04, 9);
+  f.set("#ff7b2a", { r: 0.4, e: 0.9 }).ball(r + 0.58, 0.7, z + 0.675, 0.035, 0.035, 0.03, 7);
+  // 기름솥 테두리와 황금빛 기름
+  f.set("#7f8a91", { r: 0.35, me: 0.6 }).rbox(r - 0.26, 1.15, z, 1.58, 0.18, 1.12, 0.03);
+  f.set("#34404a", { r: 0.4, me: 0.4 }).rbox(r - 0.26, 1.15, z, 1.42, 0.16, 0.96, 0.02);
+  f.set("#dfa02e", { r: 0.28, e: 0.5 }).rbox(r - 0.26, 1.17, z, 1.3, 0.1, 0.84, 0.02);
+  f.set("#ffe18a", { r: 0.25, e: 0.95 });
+  for (const [bx, bz, bs] of [[-0.92, -0.2, 0.05], [-0.74, 0.16, 0.04], [-0.56, -0.08, 0.055], [-0.36, -0.28, 0.04], [-0.18, 0.24, 0.045], [0.06, 0.02, 0.05], [-0.66, 0.3, 0.035], [-0.3, 0.08, 0.035]]) {
+    f.ball(r + bx, 1.235, z + bz, bs, bs * 0.6, bs, 7);
+  }
+  // 철망 튀김 바구니 (기름에 잠긴 채)
+  const bx = r - 0.26, bz = z, by = 1.14;
+  f.set("#b9aa72", { r: 0.45, me: 0.45 });
+  f.rbox(bx, by, bz, 0.66, 0.05, 0.62, 0.02);
+  for (const side of [-1, 1]) {
+    f.rbox(bx + side * 0.31, by + 0.15, bz, 0.04, 0.28, 0.62, 0.015);
+    f.rbox(bx, by + 0.15, bz + side * 0.29, 0.62, 0.28, 0.04, 0.015);
+  }
+  for (const g of [-0.18, -0.06, 0.06, 0.18]) {
+    f.box(bx + g, by + 0.035, bz, 0.018, 0.03, 0.6).box(bx, by + 0.035, bz + g, 0.62, 0.03, 0.018);
+  }
+  f.set(i.c, { r: 0.62, e: 0.14 });
+  for (const [ox, oz] of [[-0.19, -0.14], [0.06, -0.15], [-0.06, 0.13], [0.19, 0.12]]) f.ball(bx + ox, by + 0.2, bz + oz, 0.1, 0.085, 0.095, 9);
+  // 바구니 손잡이
+  f.set("#6d7a82", { r: 0.4, me: 0.55 }).bar([bx + 0.31, by + 0.27, bz - 0.12], [bx + 0.66, by + 0.8, bz - 0.16], 0.026, 6);
+  f.set("#22282c", { r: 0.7 }).bar([bx + 0.62, by + 0.76, bz - 0.155], [bx + 0.74, by + 0.92, bz - 0.17], 0.045, 8);
+  // 튀김기름 병
+  f.set("#e8b52e", { r: 0.35, e: 0.15 }).cyl(r + 0.72, 1.27, z - 0.38, 0.075, 0.09, 0.38, 10);
+  f.set("#c0392b", { r: 0.6 }).cyl(r + 0.72, 1.5, z - 0.38, 0.045, 0.035, 0.1, 8);
+}
+
+// 어묵솥: 부산 어묵 노점의 사각 육수솥, 꼬치어묵과 국자, 종이컵
+function drawStationPot(f, r, z, i, spec) {
+  f.set("#7c6a58", { r: 0.7 }).box(r, 0.07, z, 2.04, 0.14, 1.24);
+  f.set("#b98453", { r: 0.72 }).rbox(r, 0.56, z, 2.06, 0.94, 1.26, 0.05);
+  for (let p = 0; p < 5; p++) f.set(["#a8743f", "#c08d59", "#9f6d3d"][p % 3], { r: 0.8 }).box(r - 0.78 + p * 0.39, 0.54, z + 0.638, 0.34, 0.8, 0.02);
+  f.set("#fdf3dd", { r: 0.8 }).rbox(r, 0.76, z + 0.65, 0.72, 0.34, 0.04, 0.02);
+  f.set(spec.accent, { r: 0.6 }).box(r, 0.91, z + 0.675, 0.72, 0.07, 0.02);
+  f.set("#d3dadd", { r: 0.3, me: 0.55 }).rbox(r, 1.03, z, 2.14, 0.1, 1.34, 0.04);
+  // 사각 어묵솥: 스테인리스 테두리와 진한 육수
+  f.set("#9aa5ac", { r: 0.32, me: 0.62 }).rbox(r, 1.16, z, 1.88, 0.16, 1.1, 0.04);
+  f.set("#4e3a26", { r: 0.5 }).rbox(r, 1.18, z, 1.7, 0.14, 0.92, 0.03);
+  f.set("#e2a53a", { r: 0.25, e: 0.45 }).rbox(r, 1.2, z, 1.56, 0.1, 0.78, 0.03);
+  // 육수 위 파와 고명
+  f.set("#5aa04a", { r: 0.7 });
+  for (const [gx, gz] of [[-0.6, -0.2], [-0.1, 0.22], [0.42, -0.14], [0.62, 0.18], [-0.36, 0.1], [0.14, -0.22]]) f.box(r + gx, 1.256, z + gz, 0.08, 0.02, 0.05);
+  // 꼬치어묵: 나무 꼬치에 접은 어묵을 꿰어 육수에 세워 둔다
+  const skewers = [[-0.64, -0.2, -0.06], [-0.32, -0.17, 0.05], [0.02, -0.22, -0.04], [0.36, -0.18, 0.06], [0.66, -0.2, -0.03], [-0.48, 0.13, 0.04], [-0.12, 0.15, -0.05], [0.24, 0.13, 0.04]];
+  for (const [sx, sz, tilt] of skewers) {
+    const x = r + sx, zz = z + sz;
+    f.set("#e8cf9a", { r: 0.75 }).bar([x, 1.24, zz], [x + tilt, 2.04, zz], 0.016, 5);
+    f.set("#e9bf72", { r: 0.62, e: 0.06 }).rbox(x + tilt * 0.55, 1.74, zz, 0.28, 0.3, 0.06, 0.03);
+    f.set("#d9a85c", { r: 0.7 }).box(x + tilt * 0.55, 1.86, zz + 0.032, 0.2, 0.05, 0.014);
+  }
+  // 국자와 종이컵
+  f.set("#aeb8bf", { r: 0.3, me: 0.75 }).ball(r - 0.8, 1.31, z + 0.44, 0.09, 0.055, 0.09, 9);
+  f.set("#8a959c", { r: 0.3, me: 0.7 }).bar([r - 0.8, 1.33, z + 0.44], [r - 0.62, 1.96, z + 0.3], 0.018, 6);
+  f.set("#fff1dc", { r: 0.8 }).cyl(r + 0.7, 1.33, z + 0.44, 0.085, 0.065, 0.3, 10);
+  f.set(i.c, { r: 0.6 }).cyl(r + 0.7, 1.37, z + 0.44, 0.088, 0.086, 0.05, 10);
+}
+
+// 찜기: 떡 시루 세 층과 뚜껑, 스테인리스 가열 솥
+function drawStationSteamer(f, r, z, i) {
+  f.set("#8a959c", { r: 0.4, me: 0.5 }).cyl(r, 0.08, z, 0.94, 0.94, 0.16, 22);
+  f.set("#c3ccd2", { r: 0.3, me: 0.6 }).cyl(r, 0.58, z, 0.86, 0.82, 0.84, 22);
+  f.set("#7f8a91", { r: 0.35, me: 0.55 }).cyl(r, 0.56, z, 0.875, 0.875, 0.07, 22);
+  // 앞쪽 불 조절판
+  f.set("#2f383e", { r: 0.5, me: 0.3 }).rbox(r, 0.5, z + 0.8, 0.74, 0.26, 0.08, 0.03);
+  f.set("#ff8a2a", { r: 0.4, e: 0.9 }).box(r - 0.16, 0.5, z + 0.845, 0.12, 0.06, 0.02);
+  f.set("#ffc94a", { r: 0.4, e: 0.9 }).box(r + 0.04, 0.5, z + 0.845, 0.12, 0.06, 0.02);
+  f.set("#d7dee2", { r: 0.3, me: 0.55 }).ball(r + 0.26, 0.5, z + 0.845, 0.05, 0.05, 0.035, 8);
+  // 대나무 시루 세 층
+  const tiers = [1.13, 1.39, 1.65];
+  for (const y of tiers) {
+    f.set("#d7ad68", { r: 0.74 }).cyl(r, y, z, 0.84, 0.84, 0.24, 22);
+    f.set("#9c7436", { r: 0.72 }).cyl(r, y - 0.1, z, 0.865, 0.865, 0.045, 22);
+    f.set("#b88a45", { r: 0.72 }).cyl(r, y + 0.1, z, 0.865, 0.865, 0.045, 22);
+    f.set("#b68a48", { r: 0.8 });
+    for (let k = 0; k < 8; k++) {
+      const a = -1.15 + k * (2.3 / 7);
+      f.box(r + Math.sin(a) * 0.842, y, z + Math.cos(a) * 0.842, 0.09, 0.18, 0.03);
+    }
+  }
+  // 가운데 시루에 두른 품목 색 띠
+  f.set(i.c, { r: 0.62 }).cyl(r, 1.39, z, 0.85, 0.85, 0.055, 22);
+  // 시루 뚜껑과 손잡이
+  f.set("#c79a55", { r: 0.72 }).cyl(r, 1.8, z, 0.88, 0.88, 0.07, 22);
+  f.set("#8a5a2c", { r: 0.7 }).cyl(r, 1.9, z, 0.09, 0.07, 0.14, 10).ball(r, 1.98, z, 0.06, 0.04, 0.06, 8);
+}
+
+// 철판: 무쇠 호떡판, 노릇한 호떡과 누르개, 기름병
+function drawStationGriddle(f, r, z, i) {
+  f.set("#5a4636", { r: 0.7 }).box(r, 0.07, z, 2.04, 0.14, 1.24);
+  f.set("#8a5a34", { r: 0.72 }).rbox(r, 0.54, z, 2.06, 0.92, 1.26, 0.05);
+  f.set("#c99a5e", { r: 0.8 }).box(r, 0.54, z + 0.638, 1.9, 0.74, 0.02);
+  for (let p = 0; p < 4; p++) f.set("#b4854c", { r: 0.8 }).box(r - 0.72 + p * 0.48, 0.54, z + 0.65, 0.04, 0.74, 0.02);
+  f.set("#d3dadd", { r: 0.3, me: 0.55 }).rbox(r, 1.01, z, 2.14, 0.08, 1.34, 0.04);
+  // 무쇠 철판과 달궈진 기름기
+  f.set("#2b2f33", { r: 0.5, me: 0.35 }).rbox(r, 1.08, z, 1.96, 0.1, 1.16, 0.04);
+  f.set("#383d43", { r: 0.45, me: 0.4 }).rbox(r, 1.134, z, 1.84, 0.02, 1.04, 0.015);
+  f.set("#ffb53c", { r: 0.35, e: 0.45 }).rbox(r - 0.38, 1.15, z - 0.04, 1.04, 0.014, 0.7, 0.012);
+  // 노릇하게 익은 씨앗호떡 6개
+  const hott = [[-0.74, -0.24], [-0.38, -0.22], [-0.02, -0.26], [-0.72, 0.16], [-0.36, 0.18], [0, 0.14]];
+  for (const [hx, hz] of hott) {
+    f.set("#d08a35", { r: 0.55, e: 0.2 }).cyl(r + hx, 1.175, z + hz, 0.15, 0.16, 0.06, 14);
+    f.set("#7a4a1f", { r: 0.7 }).box(r + hx, 1.21, z + hz, 0.2, 0.014, 0.03).box(r + hx, 1.21, z + hz, 0.03, 0.014, 0.2);
+    f.set("#f4e3b2", { r: 0.6 });
+    for (let sd = 0; sd < 4; sd++) f.ball(r + hx + (sd % 2 ? 0.04 : -0.04), 1.216, z + hz + (sd < 2 ? -0.035 : 0.035), 0.017, 0.012, 0.017, 6);
+  }
+  // 누르개
+  f.set("#5e3a1d", { r: 0.7 }).cyl(r + 0.46, 1.22, z - 0.14, 0.19, 0.19, 0.05, 16);
+  f.set("#8a5a32", { r: 0.6 }).cyl(r + 0.46, 1.42, z - 0.14, 0.03, 0.03, 0.36, 6);
+  f.set("#5e3a1d", { r: 0.65 }).rbox(r + 0.46, 1.62, z - 0.14, 0.3, 0.07, 0.08, 0.03);
+  // 기름병과 뒤집개
+  f.set("#e8b52e", { r: 0.35, e: 0.15 }).cyl(r + 0.8, 1.34, z - 0.42, 0.075, 0.09, 0.4, 10);
+  f.set("#c0392b", { r: 0.6 }).cyl(r + 0.8, 1.6, z - 0.42, 0.045, 0.035, 0.12, 8);
+  f.set("#b9c2c8", { r: 0.3, me: 0.7 }).box(r + 0.52, 1.16, z + 0.36, 0.22, 0.02, 0.16);
+  f.set("#5e3a1d", { r: 0.7 }).bar([r + 0.62, 1.17, z + 0.36], [r + 0.9, 1.3, z + 0.34], 0.026, 6);
+}
+
+// 붕어빵 틀: 숯불 화구, 활짝 연 무쇠 틀과 노릇한 붕어빵
+function drawStationGrill(f, r, z, i) {
+  f.set("#3f342a", { r: 0.75 }).box(r, 0.07, z, 2.04, 0.14, 1.24);
+  f.set("#5b4a3a", { r: 0.72 }).rbox(r, 0.56, z, 2.06, 0.96, 1.28, 0.05);
+  // 숯불 화구
+  f.set("#26201a", { r: 0.7 }).rbox(r, 0.58, z + 0.645, 1.36, 0.44, 0.03, 0.02);
+  f.set("#ff7a22", { r: 0.45, e: 0.95 }).rbox(r, 0.56, z + 0.665, 1.06, 0.2, 0.03, 0.02);
+  f.set("#ffc24a", { r: 0.45, e: 0.95 });
+  for (const gx of [-0.36, -0.12, 0.12, 0.36]) f.ball(r + gx, 0.56, z + 0.685, 0.06, 0.08, 0.02, 7);
+  f.set("#3a2c20", { r: 0.8 });
+  for (const [cx, cz] of [[-0.42, 0.6], [-0.1, 0.62], [0.26, 0.6], [0.5, 0.62]]) f.box(r + cx, 0.5, z + cz, 0.12, 0.1, 0.03);
+  f.set("#b9c2c8", { r: 0.35, me: 0.55 }).rbox(r, 1.07, z, 2.14, 0.08, 1.36, 0.04);
+  f.set("#2f3339", { r: 0.45, me: 0.5 }).rbox(r, 1.16, z + 0.12, 1.92, 0.1, 1.02, 0.04);
+  // 아래 틀의 붕어빵 6마리
+  const fish = [[-0.56, -0.02], [-0.14, -0.02], [0.28, -0.02], [-0.56, 0.28], [-0.14, 0.28], [0.28, 0.28]];
+  for (const [fx, fz] of fish) {
+    f.set("#d99a3e", { r: 0.5, e: 0.22 });
+    f.ball(r + fx, 1.235, z + fz, 0.15, 0.045, 0.08, 10);
+    f.box(r + fx + 0.15, 1.235, z + fz, 0.1, 0.045, 0.1);
+    f.set("#b8732a", { r: 0.6 }).box(r + fx - 0.09, 1.268, z + fz, 0.02, 0.012, 0.045);
+  }
+  // 위 틀 뚜껑: 뒤쪽 경첩을 축으로 열어 둔다
+  f.at(y1(r, 1.21, z - 0.56, 0, 1, -0.9, 0));
+  f.set("#34383f", { r: 0.45, me: 0.55 }).rbox(0, 0.055, 0.5, 1.94, 0.11, 1.02, 0.04);
+  f.set("#1c1f23", { r: 0.45, me: 0.5 });
+  for (const [fx, fz] of fish) {
+    f.ball(fx, -0.01, 0.5 + fz, 0.15, 0.03, 0.08, 9).box(fx + 0.15, -0.01, 0.5 + fz, 0.1, 0.03, 0.1);
+  }
+  f.set("#8a5a32", { r: 0.7 }).box(0, 0.1, 1.0, 0.46, 0.07, 0.1);
+  f.at(null);
+  f.set("#8a959c", { r: 0.35, me: 0.7 });
+  f.bar([r - 0.64, 1.21, z - 0.56], [r - 0.3, 1.21, z - 0.56], 0.045, 5).bar([r + 0.3, 1.21, z - 0.56], [r + 0.64, 1.21, z - 0.56], 0.045, 5);
+  f.set("#8a5a32", { r: 0.7 });
+  for (const side of [-1, 1]) f.bar([r + side * 0.96, 1.15, z + 0.12], [r + side * 1.08, 1.15, z + 0.12], 0.035, 6);
+}
+
+// 포장대: 깨끗한 스테인리스 작업대 — 밀봉한 밀키트 트레이, 택배 상자, 테이프
+function drawStationPackTable(f, r, z, i, spec) {
+  f.set("#9aa5ac", { r: 0.35, me: 0.55 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(r + sx * 0.94, 0.42, z + sz * 0.52, 0.09, 0.84, 0.09);
+  f.set("#dfe5e8", { r: 0.4, me: 0.3 }).rbox(r, 0.28, z, 1.84, 0.05, 1.04, 0.02);
+  f.set("#f1f4f5", { r: 0.32, me: 0.25 }).rbox(r, 0.9, z, 2.1, 0.1, 1.3, 0.04);
+  f.set(spec.accent, { r: 0.6 }).box(r, 0.86, z + 0.65, 1.98, 0.06, 0.02);
+  const gift = i.model === "parcel" || i.model === "busanGiftBox";
+  if (gift) {
+    // 선물 포장: 포장지를 두른 상자와 리본, 남는 포장지 롤
+    const gifts = [[-0.62, -0.12, 0.54, 0.34, 0.46], [-0.05, -0.16, 0.46, 0.28, 0.4], [0.46, -0.1, 0.4, 0.24, 0.36]];
+    for (const [gx, gz, gw, gh, gd] of gifts) {
+      const y = 0.95 + gh / 2;
+      f.set("#fbf3e0", { r: 0.75 }).rbox(r + gx, y, z + gz, gw, gh, gd, 0.025);
+      f.set(i.c, { r: 0.55 });
+      f.box(r + gx, y + gh / 2 + 0.01, z + gz, 0.07, 0.02, gd + 0.02).box(r + gx, y + gh / 2 + 0.01, z + gz, gw + 0.02, 0.02, 0.07);
+      f.box(r + gx, y, z + gz + gd / 2 + 0.012, 0.07, gh, 0.02).box(r + gx + gw / 2 + 0.012, y, z + gz, 0.02, gh, 0.07);
+      f.set(i.c, { r: 0.5 }).ball(r + gx - 0.06, y + gh / 2 + 0.05, z + gz, 0.06, 0.05, 0.04, 8).ball(r + gx + 0.06, y + gh / 2 + 0.05, z + gz, 0.06, 0.05, 0.04, 8);
+    }
+    f.set("#f4ead2", { r: 0.8 }).bar([r + 0.52, 1.07, z - 0.48], [r + 0.98, 1.07, z - 0.48], 0.08, 10);
+    f.set(i.c, { r: 0.6 }).bar([r + 0.52, 1.07, z - 0.48], [r + 0.6, 1.07, z - 0.48], 0.085, 10);
+  } else {
+    // 밀봉한 밀키트 트레이 두 줄
+    const trays = [[-0.66, -0.14, 2], [-0.12, -0.18, 1], [0.3, 0.3, 1]];
+    for (const [tx, tz, count] of trays) {
+      for (let l = 0; l < count; l++) {
+        const y = 0.99 + l * 0.115;
+        f.set("#2f3438", { r: 0.5 }).rbox(r + tx, y, z + tz, 0.5, 0.07, 0.4, 0.03);
+        f.set("#eef5f8", { r: 0.15, e: 0.12 }).rbox(r + tx, y + 0.05, z + tz, 0.46, 0.04, 0.36, 0.02);
+        f.set(i.c, { r: 0.6 }).rbox(r + tx - 0.05, y + 0.075, z + tz + 0.02, 0.25, 0.014, 0.17, 0.008);
+        f.set("#fff8ea", { r: 0.7 }).box(r + tx + 0.14, y + 0.077, z + tz - 0.07, 0.1, 0.014, 0.05);
+      }
+    }
+    // 택배 상자와 테이프
+    f.set("#c99a5e", { r: 0.82 }).rbox(r + 0.62, 1.15, z - 0.34, 0.46, 0.4, 0.44, 0.03);
+    f.set("#e0b67c", { r: 0.8 }).box(r + 0.62, 1.36, z - 0.34, 0.46, 0.025, 0.44);
+    f.set(i.c, { r: 0.6 }).box(r + 0.62, 1.2, z - 0.115, 0.16, 0.1, 0.02);
+    f.set("#e9cf7a", { r: 0.55 }).cyl(r + 0.78, 1.03, z + 0.36, 0.13, 0.13, 0.09, 16);
+    f.set("#8a6a2c", { r: 0.7 }).cyl(r + 0.78, 1.03, z + 0.36, 0.055, 0.055, 0.1, 12);
+    f.set("#9aa5ac", { r: 0.35, me: 0.55 }).box(r + 0.78, 0.97, z + 0.36, 0.32, 0.04, 0.06);
+  }
+}
+
+// 선별대: 감귤 선별 경사판, 나무 상자와 수확 바구니
+function drawStationCitrusSorter(f, r, z, i) {
+  f.set("#8a5a32", { r: 0.75 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(r + sx * 0.94, 0.34, z + sz * 0.5, 0.1, 0.68, 0.1);
+  f.set("#c99a5e", { r: 0.78 }).rbox(r, 0.72, z, 2.1, 0.09, 1.24, 0.03);
+  f.set("#a8743f", { r: 0.8 }).box(r, 0.34, z + 0.52, 1.9, 0.06, 0.06);
+  // 굴러 내려오는 선별 경사판
+  f.at(y1(r, 0.9, z - 0.34, 0, 1, 0.3, 0));
+  f.set("#b4854c", { r: 0.8 }).rbox(0, 0, 0, 1.46, 0.045, 0.62, 0.02);
+  f.set("#8a5a32", { r: 0.8 });
+  for (const side of [-1, 1]) f.box(side * 0.72, 0.05, 0, 0.05, 0.1, 0.62);
+  f.box(0, 0.05, -0.3, 1.46, 0.1, 0.05).box(0, 0.03, 0.3, 1.46, 0.07, 0.04);
+  const fruit = i.model === "hallabong" ? 0.092 : 0.078;
+  for (const [row, zz] of [[5, -0.2], [5, 0], [4, 0.18]]) {
+    for (let k = 0; k < row; k++) {
+      const fx = (k - (row - 1) / 2) * 0.27 + (row === 4 ? 0.13 : 0);
+      f.set(i.c, { r: 0.6, e: 0.06 }).ball(fx, 0.1, zz, fruit, fruit * 0.9, fruit, 10);
+      if (i.model === "hallabong") f.set("#f2b066", { r: 0.6 }).ball(fx, 0.1 + fruit * 0.86, zz, 0.045, 0.04, 0.045, 8);
+      if ((k + row) % 2 === 0) f.set("#38844e", { r: 0.76 }).ball(fx + 0.02, 0.1 + fruit * 0.7, zz, 0.035, 0.008, 0.016, 7);
+    }
+  }
+  f.at(null);
+  // 왼쪽 나무 상자에 담은 감귤
+  const cx = r - 0.66, cz = z + 0.3;
+  f.set("#b4854c", { r: 0.82 }).box(cx, 0.79, cz, 0.58, 0.04, 0.44);
+  f.set("#c9965a", { r: 0.82 });
+  for (const yy of [0.855, 0.95]) {
+    for (const sz of [-1, 1]) f.box(cx, yy, cz + sz * 0.21, 0.58, 0.06, 0.03);
+    for (const sx of [-1, 1]) f.box(cx + sx * 0.275, yy, cz, 0.03, 0.06, 0.44);
+  }
+  f.set(i.c, { r: 0.6, e: 0.06 });
+  for (let k = 0; k < 8; k++) {
+    const fx = cx + (k % 4 - 1.5) * 0.135, fz = cz + (k < 4 ? -0.1 : 0.1);
+    f.ball(fx, 0.94, fz, 0.08, 0.075, 0.08, 9);
+  }
+  for (let k = 0; k < 3; k++) f.ball(cx + (k - 1) * 0.14, 1.01, cz, 0.08, 0.07, 0.08, 9);
+  // 오른쪽 대나무 바구니
+  const bx = r + 0.62, bz = z + 0.32;
+  f.set("#b98a50", { r: 0.85 }).cyl(bx, 0.9, bz, 0.27, 0.21, 0.28, 16);
+  f.set("#8a5a32", { r: 0.8 }).cyl(bx, 1.02, bz, 0.285, 0.285, 0.05, 16).cyl(bx, 0.82, bz, 0.24, 0.24, 0.04, 16);
+  f.set(i.c, { r: 0.6, e: 0.06 });
+  for (const [ox, oz] of [[-0.12, -0.08], [0.12, -0.08], [-0.12, 0.09], [0.12, 0.09], [0, 0]]) f.ball(bx + ox, 1.08, bz + oz, 0.08, 0.07, 0.08, 9);
+  f.ball(bx, 1.14, bz, 0.08, 0.07, 0.08, 9);
+}
+
+const STATION_DRAWERS = {
+  fryer: drawStationFryer,
+  pot: drawStationPot,
+  steamer: drawStationSteamer,
+  griddle: drawStationGriddle,
+  grill: drawStationGrill,
+  packTable: drawStationPackTable,
+  citrusSorter: drawStationCitrusSorter
+};
+/* ---------------- Tycoon Station Models: end ---------------- */
+
 /* ---------------- Store Management Mode (F9) ---------------- */
 var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8"),
   t3 = -6.7, h5 = -1,
@@ -4382,7 +4686,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       this.upgrades = [
         ["cap", `들 수 있는 ${activeRegion.item}`, "한 번에 {v}개", 9e3, level => 6 + level * 2],
         ["spd", "발걸음", "속도 {v}%", 12e3, level => 100 + level * 7],
-        ["oven", ...spec.supplyUpgrade, 2e4, level => 100 + level * 18],
+        ["oven", fillStationTokens(spec.supplyUpgrade[0], spec), fillStationTokens(spec.supplyUpgrade[1], spec), 2e4, level => 100 + level * 18],
         ["crew", "직원 교육", "직원 속도 {v}%", 26e3, level => 100 + level * 12],
         ["price", `${activeRegion.item} 가격 올리기`, "한 개 값 {v}%", 3e4, level => 100 + level * 12]
       ];
@@ -4476,15 +4780,11 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       const station = this.spec.production[e];
       if (station) {
         const [r, a, type] = station;
+        const kind = STATION_DRAWERS[type] ? type : type === "cold" ? "cold" : "oven";
         this.piece(f => {
-          if (this.spec.transport === "여객선") {
-            f.set("#f5e2bd", { r: 0.72 }).rbox(r, 0.82, t3 - 0.28, 2.38, 1.62, 1.34, 0.11);
-            f.set(this.spec.accent, { r: 0.65 }).box(r, 1.56, t3 + 0.25, 2.34, 0.16, 0.54);
-            for (const offset of [-0.76, 0, 0.76]) {
-              f.set("#ad7746", { r: 0.86 }).rbox(r + offset, 1.74, t3 + 0.03, 0.61, 0.33, 0.6, 0.06);
-              f.set(i.c, { r: 0.64 }).rbox(r + offset, 1.91, t3 + 0.03, 0.53, 0.09, 0.51, 0.065);
-            }
-          } else if (type === "cold") {
+          if (STATION_DRAWERS[kind]) {
+            STATION_DRAWERS[kind](f, r, t3 - 0.35, i, this.spec);
+          } else if (kind === "cold") {
             f.set("#eef1f2", { r: 0.25, me: 0.5 }).rbox(r, 0.85, t3 - 0.35, 2.3, 1.7, 1.4, 0.06);
             f.set("#bfe4f5", { r: 0.1, e: 0.5 }).rbox(r, 1.12, t3 + 0.36, 1.9, 0.8, 0.05, 0.02);
             f.set("#c9a45a", { r: 0.3, me: 0.8 }).rbox(r + 0.98, 0.9, t3 + 0.39, 0.05, 0.8, 0.06, 0.02);
@@ -4500,7 +4800,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
           for (let p of [-0.88, 0.88]) f.set("#6d4423").box(r + p, 0.4, t3 + 1.12, 0.08, 0.8, 0.7);
         });
         s.block(r, t3 + 0.2, 2.4, 2.7);
-        this.ov[e] = { k: e, x: r, z: t3 + 1.12, n: this.s.st["o" + e] || 0, t: 0 };
+        this.ov[e] = { k: e, x: r, z: t3 + 1.12, n: this.s.st["o" + e] || 0, t: 0, st: 0 };
         this.piece(f => A9(f, a, h5, e, 2.3));
         s.block(a, h5, 2.3, 1.3);
         s.sign(p1(i.n, { w: 512, h: 150, size: 88, bg: "#fff6e2", fg: "#4a2412" }), 1.35, 0.4, a, 0.56, h5 + 0.675);
@@ -4564,7 +4864,7 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
       this.hint();
     }
     hint() {
-      let e = [this.spec.supplyHint, `같은 이름의 <b>진열대</b> 옆에 서면 ${activeRegion.item}을 올립니다`, "손님이 줄을 서면 <b>계산대 뒤</b>에 서세요", "계산대 왼쪽 <b>돈 더미</b>를 가져가세요", "노란 칸 위에 서서 <b>계산 직원</b>을 뽑으세요"];
+      let e = [fillStationTokens(this.spec.supplyHint, this.spec), `같은 이름의 <b>진열대</b> 옆에 서면 ${activeRegion.item}을 올립니다`, "손님이 줄을 서면 <b>계산대 뒤</b>에 서세요", "계산대 왼쪽 <b>돈 더미</b>를 가져가세요", "노란 칸 위에 서서 <b>계산 직원</b>을 뽑으세요"];
       if (this.tut === void 0 || this.tut >= e.length) {
         this.tip.style.display = "none";
         if (this.tut !== void 0) { this.s.tut = 1; this.tut = void 0; }
@@ -4697,6 +4997,15 @@ var Wa = S0("#ffc93c"), N9 = S0("#6fd08a"), Hm = S0("#6db4ff"), Xa = S0("#fff2d8
           }
         }
         a.pop = Math.max(0, (a.pop || 0) - e * 4);
+        // Warm steam or sizzle drifting up from cooking stations
+        const steam = STATION_KINDS[stationKind(this.spec, a.k)].steam;
+        if (steam) {
+          a.st += e;
+          if (a.st >= steam.rate) {
+            a.st = 0;
+            this.pf.add(a.x + x0(-steam.x, steam.x), steam.y, a.z - 1.47 + steam.z, 2, steam.spread);
+          }
+        }
         for (let c = 0; c < a.n; c++) {
           let l = a.k === "siru" ? 3 : 4, h = a.k === "siru" || a.k === "baguette" || a.k === "roll", u = h ? 1 : 2, d = Math.floor(c / (l * u)), x = c % (l * u);
           s.b[a.k].put(a.x + ((x % l) - (l - 1) / 2) * (h ? 0.5 : 0.42), 0.885 + d * E9(a.k) * 0.84 + (c === a.n - 1 ? a.pop * 0.3 : 0), a.z + (u > 1 ? Math.floor(x / l) - 0.5 : 0) * 0.36, h ? 0 : c, k4(a.k) * (h ? 0.8 : 0.9));

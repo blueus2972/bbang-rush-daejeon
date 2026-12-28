@@ -148,27 +148,27 @@ const BUSAN_REGION = {
     accent: "#1b6595",
     transport: "KTX",
     nextArrival: "다음 KTX",
-    supplyHint: "작업대 앞에서 <b>포장된 부산 특산물</b>을 받으세요",
-    supplyUpgrade: ["포장 작업대", "준비 속도 {v}%"],
+    supplyHint: "{station} 앞에서 <b>포장된 부산 특산물</b>을 받으세요",
+    supplyUpgrade: ["{station} 설비", "준비 속도 {v}%"],
     firstProduct: "busanEomukCroquette",
     production: {
-      busanEomukCroquette: [-10.65, -10.6], busanEomukSet: [-7.2, -7.2], busanSeedHotteok: [-3.75, -3.8],
-      busanGukbapKit: [-0.3, -0.4], busanYubu: [3.15, 3], busanBungeoppang: [6.6, 6.7], busanGiftBox: [10.2, 10.3]
+      busanEomukCroquette: [-10.65, -10.6, "fryer"], busanEomukSet: [-7.2, -7.2, "pot"], busanSeedHotteok: [-3.75, -3.8, "griddle"],
+      busanGukbapKit: [-0.3, -0.4, "packTable"], busanYubu: [3.15, 3, "pot"], busanBungeoppang: [6.6, 6.7, "grill"], busanGiftBox: [10.2, 10.3, "packTable"]
     },
     wingRequired: ["busanBungeoppang", "busanGiftBox", "run3"],
     facilities: [
       ["cash1", "계산 직원", 12e3, -10.7, 1.7],
-      ["busanEomukSet", "수제 어묵 포장대", 26e3],
+      ["busanEomukSet", "수제 어묵솥", 26e3],
       ["run1", "진열 직원", 48e3, -10.6, -3.6],
-      ["busanSeedHotteok", "씨앗호떡 포장대", 9e4],
+      ["busanSeedHotteok", "씨앗호떡 철판", 9e4],
       ["reg2", "계산대 하나 더", 15e4, -0.6, 4.4],
       ["busanGukbapKit", "돼지국밥 밀키트 포장대", 24e4],
       ["run2", "진열 직원 둘째", 33e4, -4.6, -3.6],
-      ["busanYubu", "유부주머니 포장대", 42e4],
+      ["busanYubu", "유부주머니 어묵솥", 42e4],
       ["wing", "바다 전망 코너 확장", 52e4, 2.9, 1.6],
-      ["busanBungeoppang", "붕어빵 포장대", 7e5],
+      ["busanBungeoppang", "슈크림 붕어빵 틀", 7e5],
       ["run3", "진열 직원 셋째", 95e4, 4.6, -3.6],
-      ["busanGiftBox", "부산 선물 상자 작업대", 14e5],
+      ["busanGiftBox", "부산 선물 상자 포장대", 14e5],
       ["gold", "부산 대표 특산품 가게 간판", 3e6, 2.9, 3.4]
     ],
     ranks: [
