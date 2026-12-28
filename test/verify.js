@@ -1346,4 +1346,137 @@ console.log(`PASS: rental station rings mount on foot after walking in, at the c
   }
 }
 
+// 12. Full map scene-build smoke test for all four regions (Daejeon, Jeju, Busan, Chuncheon).
+// Regression: the Chuncheon scene builders destructured the 소양2교 bridge ends as `{ x0, x1 }` and the 감자빵
+// terrace rect as `[x0, z0, x1, z1]`, shadowing the global scene group `x1` that $1(group, sign, ...) adds name
+// boards to. $1 then called `group.add` on a number ("TypeError: n.add is not a function") inside y6(), so
+// starting the Chuncheon course failed with the toast "지도를 불러오지 못했습니다. 다시 출발해 주세요."
+// This block runs every region's REAL scene builder — engine-core aa()/fa() for Daejeon and plantTrees() +
+// decorate() for Jeju, Busan and Chuncheon — against a strict stub scene: $1() must receive a real group
+// object with .add(), every group .add()/.position.set() must receive objects/numbers, every coordinate must
+// be a finite number, and any thrown exception (including undefined variables) fails the test.
+{
+  const scene = { signs: 0, circles: 0, walls: 0, groups: 0, meshes: 0, parts: 0 };
+  const assertFinite = (...nums) => {
+    for (const n of nums) if (typeof n === 'number' && !Number.isFinite(n)) throw new Error(`Non-finite number in scene builder call: ${nums.join(', ')}`);
+  };
+  const strictGroup = label => ({
+    label, items: [], visible: true,
+    position: { set(...a) { assertFinite(...a); } },
+    rotation: { y: 0 },
+    scale: { setScalar(v) { assertFinite(v); } },
+    add(obj) {
+      if (!obj || typeof obj !== 'object') throw new Error(`${label}.add() received ${typeof obj} (${String(obj)}) instead of a scene object`);
+      if (obj.parts) scene.parts += obj.parts.length;
+      this.items.push(obj); scene.meshes++;
+      return this;
+    }
+  });
+  const newGroup = function () { scene.groups++; return strictGroup('sceneGroup'); };
+  class StrictVoxels {
+    constructor() { this.parts = []; this.color = ''; this.options = {}; this.matrix = null; }
+    set(color, opts = {}) { if (typeof color !== 'string') throw new Error('Voxel set() color must be a string'); this.color = color; this.options = opts; return this; }
+    at(matrix) { this.matrix = matrix || null; return this; }
+    part(tag, ...nums) { assertFinite(...nums); this.parts.push({ t: tag, color: this.color }); return this; }
+    box(x, y, z, w, h, d, ry = 0) { return this.part('box', x, y, z, w, h, d, ry); }
+    rbox(x, y, z, w, h, d, rad = 0.03, ry = 0, p = 1) { return this.part('rbox', x, y, z, w, h, d, rad, ry, p); }
+    cyl(x, y, z, rt, rb, h, seg = 12, rx = 0, rz = 0) { return this.part('cyl', x, y, z, rt, rb, h, seg, rx, rz); }
+    ball(x, y, z, rx, ry, rz, seg = 12) { return this.part('ball', x, y, z, rx, ry, rz, seg); }
+    bar(a, b, r, seg = 6) { if (!Array.isArray(a) || !Array.isArray(b)) throw new Error('bar() needs two [x,y,z] points'); return this.part('bar', r, seg, ...a, ...b); }
+    tube(pts, r, seg = 6) { if (!Array.isArray(pts) || !pts.length) throw new Error('tube() needs a point list'); return this.part('tube', r, seg); }
+    quad(a, b, c, d) { return this.part('quad', ...a, ...b, ...c, ...d); }
+    loft(rings) { if (!Array.isArray(rings)) throw new Error('loft() needs rings'); return this.part('loft'); }
+    add(geo) { if (!geo || typeof geo !== 'object') throw new Error('Voxel.add() expects a geometry object'); return this; }
+    mesh(mat) { return { parts: this.parts, mat }; }
+    build() { return { parts: this.parts }; }
+  }
+  const baseScene = {
+    A0: StrictVoxels,
+    y1: (x = 0, y = 0, z = 0, ry = 0, scale = 1, rx = 0, rz = 0) => { assertFinite(x, y, z, ry, scale, rx, rz); return { matrix: true, x, y, z, ry, scale, rx, rz }; },
+    b2: newGroup,
+    Dn: newGroup(),
+    cd: {},
+    x1: null, f0: null, t2: [], f4: [],
+    p4(...a) { assertFinite(...a); scene.walls++; },
+    c1(x, z, r) { assertFinite(x, z, r); scene.circles++; },
+    wd() {},
+    $1(group, tex, w, h, x, y, z, rot = 0) {
+      if (!group || typeof group.add !== 'function') throw new Error(`$1 name sign: first argument must be a scene group with .add(), got ${typeof group} (${String(group)})`);
+      if (!tex) throw new Error('$1 name sign: missing texture');
+      assertFinite(w, h, x, y, z, rot);
+      scene.signs++;
+    },
+    p1(text, opts = {}) {
+      if (text == null && typeof opts.draw !== 'function') throw new Error('p1 sign texture needs text');
+      return { text: String(text ?? ''), opts };
+    },
+    O0: function (geo, mat) {
+      if (!geo || !mat) throw new Error('Mesh needs a geometry and a material');
+      this.geometry = geo; this.material = mat;
+      this.position = { set(...a) { assertFinite(...a); } };
+      this.scale = { setScalar(v) { assertFinite(v); } };
+      this.rotation = {}; this.castShadow = false; this.receiveShadow = false;
+    },
+    A2: function (r, h) { assertFinite(r, h); },
+    k3: { material: true }
+  };
+
+  // --- Jeju, Busan, Chuncheon: full map files install cd[5]/cd[6]/cd[7], then plantTrees() + decorate() run ---
+  const mapCtx = vm.createContext(Object.assign({}, baseScene));
+  vm.runInContext(regionSource, mapCtx);
+  vm.runInContext('var h3 = Object.assign({}, ...REGIONS.map(region => region.stores));', mapCtx);
+  for (const file of ['jeju-map.js', 'busan-map.js', 'chuncheon-map.js']) {
+    vm.runInContext(fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', file), 'utf8'), mapCtx);
+  }
+  for (const [id, zone] of [['jeju', 5], ['busan', 6], ['chuncheon', 7]]) {
+    const entry = vm.runInContext(`cd[${zone}]`, mapCtx);
+    assert.ok(entry && entry.m && entry.g && typeof entry.decorate === 'function', `${id}: map install did not register a decorate() builder`);
+    const before = { signs: scene.signs, parts: scene.parts };
+    vm.runInContext(`this.f0 = cd[${zone}].m; this.x1 = cd[${zone}].g; this.t2 = cd[${zone}].glow; this.f4 = cd[${zone}].xt;`, mapCtx);
+    let completed = false;
+    try {
+      completed = vm.runInContext(`(() => { if (f0.plantTrees) f0.plantTrees(); cd[${zone}].decorate(); return true; })()`, mapCtx);
+    } catch (error) {
+      throw new Error(`${id}: full map scene build threw ${error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error}`);
+    }
+    assert.ok(completed, `${id}: scene builder did not complete`);
+    assert.ok(scene.parts - before.parts > 200, `${id}: scene builder produced too few voxel parts (${scene.parts - before.parts})`);
+    assert.ok(scene.signs > before.signs, `${id}: scene builder produced no name signs`);
+    assert.ok(entry.glow.length > 0, `${id}: scene builder produced no glow lights`);
+  }
+
+  // --- Daejeon: the engine-core scene builder (aa(0) -> kd/Od/Bd/Vd inside fa(0)) in the same strict scene ---
+  const daejeonStart = engineSrc.indexOf('function aa(n=0)');
+  const daejeonEnd = engineSrc.indexOf('function Gd(', daejeonStart);
+  assert.ok(daejeonStart > 0 && daejeonEnd > daejeonStart, 'Missing Daejeon scene builder in engine-core.js');
+  const daejeonScene = Object.assign({}, baseScene, {
+    cd: [], f0: daejeonMap, x1: newGroup(), t2: [], f4: [],
+    S0: () => [1, 0.5, 0.25],
+    c0: (anchor, e, t) => [anchor.x + e, anchor.z + t],
+    u1: { x: 0, z: 0, ry: 0, nx: 0, nz: 1 },
+    I2: { x: 0, z: 0, ry: 0 },
+    h4(cb) { const geo = { p: [], n: [], u: [], t: [], l: [], i: [], wrapS: 0 }; cb(geo); return geo; },
+    h1() {},
+    q1: { material: true },
+    a1: function () { this.setAttribute = () => {}; this.setIndex = () => {}; this.computeVertexNormals = () => {}; },
+    M0: function (arr, n) { this.arr = arr; this.n = n; },
+    B1: function (opts) { this.opts = opts; },
+    J0: { uTime: { value: 0 }, uNight: { value: 0 } },
+    T4: 1, V1: 2, A3: 'font', I1() {}, re: () => ({}),
+    $8: [], G8: new Map(), H8: new Map(), W8: new Map()
+  });
+  const daejeonCtx = vm.createContext(daejeonScene);
+  vm.runInContext(engineSrc.slice(daejeonStart, daejeonEnd) + '; this.fa = fa; this.aa = aa;', daejeonCtx);
+  const beforeDaejeon = { signs: scene.signs, parts: scene.parts };
+  try {
+    vm.runInContext('aa(0); fa(0);', daejeonCtx);
+  } catch (error) {
+    throw new Error(`daejeon: full map scene build threw ${error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error}`);
+  }
+  assert.ok(scene.signs > beforeDaejeon.signs, 'daejeon: scene builder produced no name signs');
+  assert.ok(scene.parts > beforeDaejeon.parts, 'daejeon: scene builder produced no voxel parts');
+  assert.ok(daejeonScene.t2.length > 0 && daejeonScene.f4.length > 0, 'daejeon: scene builder produced no glow lights or light points');
+  console.log(`PASS: full map scene build completes without exceptions for all 4 regions (daejeon, jeju, busan, chuncheon · ${scene.signs} signs, ${scene.parts} voxel parts, ${scene.circles} colliders, ${scene.walls} walls)`);
+}
+
 console.log('ALL VERIFICATION CHECKS PASSED!');

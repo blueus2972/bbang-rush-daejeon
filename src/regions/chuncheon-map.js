@@ -487,18 +487,19 @@ function chuncheonMarketArch(b, arch) {
 }
 
 function chuncheonTerrace(b, rect, poles) {
-  const [x0, z0, x1, z1] = rect;
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+  // Named tx0/tz0/tx1/tz1 (not x1) so the global scene group `x1` stays in scope for $1 below.
+  const [tx0, tz0, tx1, tz1] = rect;
+  const cx = (tx0 + tx1) / 2, cz = (tz0 + tz1) / 2, w = tx1 - tx0, d = tz1 - tz0;
   // wooden deck planks
   const planks = Math.max(3, Math.round(w / 1.1));
   for (let i = 0; i < planks; i++) {
     b.set(i % 3 === 0 ? "#c08a58" : i % 3 === 1 ? "#ab7747" : "#9a673b", { r: 0.85 })
-      .box(x0 + (i + 0.5) * w / planks, 0.2, cz, w / planks - 0.04, 0.12, d);
+      .box(tx0 + (i + 0.5) * w / planks, 0.2, cz, w / planks - 0.04, 0.12, d);
   }
   // fence on the outer three sides
   b.set("#8a5c34", { r: 0.82 });
-  for (const px of [x0, x1]) for (const pz of [z0, z0 + d / 2, z1]) b.box(px, 0.62, pz, 0.14, 0.95, 0.14);
-  b.box(x0, 0.95, cz, 0.1, 0.08, d).box(x1, 0.95, cz, 0.1, 0.08, d).box(cx, 0.95, z0, w, 0.08, 0.1);
+  for (const px of [tx0, tx1]) for (const pz of [tz0, tz0 + d / 2, tz1]) b.box(px, 0.62, pz, 0.14, 0.95, 0.14);
+  b.box(tx0, 0.95, cz, 0.1, 0.08, d).box(tx1, 0.95, cz, 0.1, 0.08, d).box(cx, 0.95, tz0, w, 0.08, 0.1);
   // string-light poles with warm bulbs strung between them
   const tops = [];
   for (const [px, pz] of poles) {
@@ -522,13 +523,13 @@ function chuncheonTerrace(b, rect, poles) {
     }
   }
   // two round tables with stools & a small potato-bread cart
-  for (const tx of [x0 + w * 0.28, x0 + w * 0.66]) {
+  for (const tx of [tx0 + w * 0.28, tx0 + w * 0.66]) {
     b.set("#f2e6cf", { r: 0.75 }).cyl(tx, 0.98, cz + 0.3, 0.55, 0.55, 0.06, 12)
       .set("#7b5a3e", { r: 0.8 }).cyl(tx, 0.62, cz + 0.3, 0.06, 0.08, 0.7, 6);
     for (const o of [-0.72, 0.72]) b.set("#c98a4a", { r: 0.8 }).cyl(tx + o, 0.52, cz + 0.3, 0.2, 0.2, 0.42, 8);
   }
   // small kiosk cart with 감자빵 tray & sign
-  const kx = x0 + w * 0.5, kz = z0 + 0.55;
+  const kx = tx0 + w * 0.5, kz = tz0 + 0.55;
   b.set("#b98554", { r: 0.82 }).rbox(kx, 0.85, kz, 2.2, 1.15, 0.9, 0.06, 0, 0)
     .set("#f4e0b0", { r: 0.8 }).box(kx, 1.48, kz, 2.0, 0.1, 0.7)
     .set("#e0a84a", { r: 0.7 });
@@ -599,15 +600,17 @@ function chuncheonSkywalk(b) {
 }
 
 function chuncheonSoyangBridge(b) {
-  const { z, x0, x1 } = f0.props.bridge;
-  const deckY = 6.2, apexY = 32, mid = (x0 + x1) / 2, span = (x1 - x0);
+  // Destructure with bx0/bx1: naming the bridge end `x1` would shadow the global scene group `x1`
+  // that $1(group, ...) below must add the name board to (caused "n.add is not a function").
+  const { z, x0: bx0, x1: bx1 } = f0.props.bridge;
+  const deckY = 6.2, apexY = 32, mid = (bx0 + bx1) / 2, span = (bx1 - bx0);
   // deck & road surface
   b.set("#e3e7ea", { r: 0.55, me: 0.1 }).box(mid, deckY, z, span, 1.0, 10.5);
   b.set("#4c545c", { r: 0.62 }).box(mid, deckY + 0.56, z, span, 0.14, 8.2);
   b.set("#f2c94c", { r: 0.4, e: 1.4 });
-  for (let x = x0 + 6; x <= x1 - 6; x += 12) b.box(x, deckY + 0.38, z - 4.9, 1.6, 0.16, 0.16).box(x, deckY + 0.38, z + 4.9, 1.6, 0.16, 0.16);
+  for (let x = bx0 + 6; x <= bx1 - 6; x += 12) b.box(x, deckY + 0.38, z - 4.9, 1.6, 0.16, 0.16).box(x, deckY + 0.38, z + 4.9, 1.6, 0.16, 0.16);
   // piers into the lake
-  for (const px of [x0 + 30, mid, x1 - 30]) {
+  for (const px of [bx0 + 30, mid, bx1 - 30]) {
     b.set("#c9cfd3", { r: 0.7, me: 0.1 }).rbox(px, 1.8, z, 3.4, 7.2, 7.4, 0.1, 0, 0);
     b.set("#cfd5d8", { r: 0.7 }).rbox(px, deckY - 1.2, z, 4.4, 0.9, 8.8, 0.1, 0, 0);
   }
@@ -616,18 +619,18 @@ function chuncheonSoyangBridge(b) {
   for (const dz of [-4.7, 4.7]) {
     const arch = [];
     for (let i = 0; i <= 14; i++) {
-      const x = x0 + span * i / 14;
+      const x = bx0 + span * i / 14;
       arch.push([x, archY(x), z + dz]);
     }
     b.set("#d6372f", { r: 0.5 }).tube(arch, 0.5, 6);
     for (let i = 1; i < 14; i++) {
-      const x = x0 + span * i / 14;
+      const x = bx0 + span * i / 14;
       if (i % 2 === 0) continue;
       b.set("#c9d2d8", { r: 0.4, me: 0.3 }).bar([x, deckY + 0.5, z + dz], [x, archY(x), z + dz], 0.1, 4);
     }
   }
   for (let i = 1; i < 14; i += 2) {
-    const x = x0 + span * i / 14;
+    const x = bx0 + span * i / 14;
     b.set("#c9352f", { r: 0.5 }).bar([x, archY(x), z - 4.7], [x, archY(x), z + 4.7], 0.16, 5);
   }
   // name board fixed on the arch crown facing the shore
