@@ -2294,7 +2294,7 @@ function busanSeagullGeo(roll) {
 }
 function ensureGullVisuals() {
   if (gullPools) return;
-  gullPools = [0.64, 0.08, -0.42].map(roll => new R1(busanSeagullGeo(roll), 10, l1));
+  gullPools = [0.64, 0.08, -0.42].map(roll => new R1(busanSeagullGeo(roll), 10, l1, { cast: !1 }));
   for (let i = 0; i < 4; i++) {
     const shadow = new O0(new C4(1, 16, 8), N1({ color: "#14222c", transparent: !0, opacity: 0.24, depthWrite: !1, roughness: 1 }));
     shadow.scale.set(0.7, 0.01, 1.05);
