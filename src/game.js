@@ -333,6 +333,8 @@ function i9(n = "#1ea35a", e = "#d8dcde", t = null) {
 var jejuEbike = () => i9("#1b9a84", "#f6a13a", "#f6a13a");
 // Busan coastal shared bike: blue frame, warm white basket and camellia-red accent.
 var busanBike = () => i9("#1f77c9", "#fff8e8", "#ff675c");
+// Chuncheon lakeside shared bike: lake-blue frame, warm white basket and ITX-Cheongchun green accent.
+var chuncheonBike = () => i9("#2b78c5", "#f4fbff", "#37b366");
 
 /* ---------------- Traffic Simulation ---------------- */
 var Kd = ["#f2f2ef", "#f2f2ef", "#1a1c20", "#8d9298", "#c4c8cb", "#2a3a58", "#6d1f22", "#3c4a42", "#dcdcd8", "#4a4e54"].map(S0),
@@ -1264,6 +1266,8 @@ var w1 = (n, e, t, s = 0.2, i = "sine", r = sfxGain || n2, o) => {
     count: n => w1(660, n, 0.16, 0.18, "square"),
     go: n => w1(1320, n, 0.45, 0.2, "square"),
     horn: n => { w1(415, n, 0.32, 0.07, "sawtooth"); w1(523, n, 0.32, 0.07, "sawtooth"); },
+    itxHorn: n => { for (const f of [311, 370, 466]) w1(f, n, 0.82, f === 370 ? 0.1 : 0.07, "sawtooth"); w1(233, n, 0.82, 0.06, "triangle"); },
+    itxDoor: n => { w1(988, n, 0.1, 0.12, "square"); w1(988, n + 0.17, 0.1, 0.12, "square"); w1(1319, n + 0.34, 0.16, 0.12, "square"); },
     ui: n => w1(880, n, 0.05, 0.07, "triangle"),
     whoosh: n => K2(n, 0.4, 0.12, 500, 0.7, "bandpass", sfxGain, 2600),
     chime: n => [784, 659, 523, 659].forEach((e, t) => w1(e, n + t * 0.28, 0.7, 0.12)),
@@ -1575,6 +1579,7 @@ var TRANSPORT_DEFAULT = {
   transportGeo = {},
   transportModels = { bike: () => i9(), ebike: () => jejuEbike() };
 transportModels.coastalBike = () => busanBike();
+transportModels.lakeBike = () => chuncheonBike();
 
 function transportConfig(e = activeRegion) {
   let n = { ...TRANSPORT_DEFAULT, ...(e.transport || {}) };
@@ -2345,6 +2350,132 @@ function renderBusanGulls(gulls) {
   for (let i = shadowIndex; i < gullShadows.length; i++) gullShadows[i].visible = !1;
 }
 
+/* ---------------- Chuncheon ITX-Cheongchun Train Helpers ---------------- */
+// The 2층 ITX-Cheongchun train at ITX Chuncheon station reinforces the departure deadline:
+// it glides into the platform when the return leg starts (arriving), waits with open doors while the
+// countdown runs (docked), slides its doors shut (closing -> closed), sounds its horn as departure nears
+// (horn) and rolls out of the station (departing -> gone). Reaching the platform in time boards the train
+// (boarded) and the train then leaves with the runner on board.
+const ITX_DEFAULTS = {
+  enabled: true, platformX: 72, startOffset: 92, arriveTime: 4.5, doorCloseLead: 24, hornLead: 10,
+  doorTime: 1.8, boardDelay: 0.7, departTime: 3.4,
+  hint: "2층 ITX 청춘 열차가 들어옵니다! 문이 닫히기 전에 타세요",
+  dockHint: "ITX 청춘 열차가 승강장에 섰습니다. 출발까지 남은 시간을 지켜보세요",
+  doorHint: "ITX 청춘 문이 닫힙니다! 얼른 타세요",
+  hornHint: "ITX 청춘 출발 기적 소리! 지금 승강장으로!",
+  boardHint: "ITX 청춘 2층 열차에 탔습니다!",
+  tightHint: "문이 닫히기 직전! 간신히 ITX 청춘에 탔어요"
+};
+function itxTrainConfig(region) {
+  const cfg = region && region.gimmicks && region.gimmicks.itxTrain;
+  if (!cfg || cfg.enabled === false) return null;
+  return { ...ITX_DEFAULTS, ...cfg };
+}
+function itxTrainInit(config) {
+  return { phase: "away", t: 0, offset: 1, doors: 0, horned: false, boarded: false, tight: false };
+}
+function itxTrainStep(state, ctx, dt, config) {
+  const c = config && config.arriveTime !== undefined ? config : { ...ITX_DEFAULTS, ...(config || {}) };
+  const step = Math.max(0, dt || 0);
+  const ctxSafe = ctx || {};
+  const tm = Number.isFinite(ctxSafe.tm) ? ctxSafe.tm : Infinity;
+  const events = [];
+  state.t += step;
+  if (state.phase === "away") {
+    if (ctxSafe.onReturn) { state.phase = "arriving"; state.t = 0; events.push("arrive"); }
+    return events;
+  }
+  if (state.phase === "arriving") {
+    const k = Math.min(1, state.t / c.arriveTime);
+    state.offset = (1 - k) ** 3;
+    if (ctxSafe.finished) {
+      state.offset = 0; state.phase = "boarded"; state.t = 0; state.boarded = true; state.tight = false;
+      events.push("board"); if (!state.horned) { state.horned = true; events.push("horn"); }
+      return events;
+    }
+    if (k >= 1) { state.offset = 0; state.phase = "docked"; state.t = 0; events.push("docked"); }
+    return events;
+  }
+  if (state.phase === "docked") {
+    if (ctxSafe.expired) { state.phase = "departing"; state.t = 0; events.push("depart"); return events; }
+    if (ctxSafe.finished) {
+      state.boarded = true; state.tight = tm <= c.doorCloseLead; state.phase = "boarded"; state.t = 0;
+      events.push("board"); if (!state.horned) { state.horned = true; events.push("horn"); }
+      return events;
+    }
+    if (tm <= c.doorCloseLead) { state.phase = "closing"; state.t = 0; events.push("doorClose"); }
+    return events;
+  }
+  if (state.phase === "closing") {
+    state.doors = Math.min(1, state.t / c.doorTime);
+    if (!state.horned && tm <= c.hornLead) { state.horned = true; events.push("horn"); }
+    if (ctxSafe.finished) {
+      state.boarded = true; state.tight = true; state.phase = "boarded"; state.t = 0;
+      events.push("board"); if (!state.horned) { state.horned = true; events.push("horn"); }
+      return events;
+    }
+    if (ctxSafe.expired) { state.phase = "departing"; state.t = 0; events.push("depart"); return events; }
+    if (state.doors >= 1) { state.phase = "closed"; state.t = 0; events.push("doorShut"); }
+    return events;
+  }
+  if (state.phase === "closed") {
+    if (!state.horned && tm <= c.hornLead) { state.horned = true; events.push("horn"); }
+    if (ctxSafe.finished) {
+      state.boarded = true; state.tight = true; state.phase = "boarded"; state.t = 0;
+      events.push("board"); if (!state.horned) { state.horned = true; events.push("horn"); }
+      return events;
+    }
+    if (ctxSafe.expired) { state.phase = "departing"; state.t = 0; events.push("depart"); }
+    return events;
+  }
+  if (state.phase === "boarded") {
+    // doors close again behind the runner and the train rolls out with them aboard
+    state.doors = Math.min(1, state.doors + (c.doorTime > 0 ? step / c.doorTime : 1));
+    if (state.t >= c.boardDelay) { state.phase = "departing"; state.t = 0; events.push("depart"); }
+    return events;
+  }
+  if (state.phase === "departing") {
+    const k = Math.min(1, state.t / c.departTime);
+    state.offset = k * k;
+    if (k >= 1) { state.phase = "gone"; state.offset = 1; events.push("gone"); }
+    return events;
+  }
+  return events;
+}
+// HUD countdown for the ITX train: phase label, seconds left until departure and the remaining-time bar.
+function itxTrainHudState(state, tm, span, config) {
+  const c = config || ITX_DEFAULTS;
+  const phase = state ? state.phase : "away";
+  const safeTm = Number.isFinite(tm) ? tm : 0;
+  const left = Math.max(0, Math.ceil(safeTm));
+  const pct = Math.max(0, Math.min(1, span > 0 ? safeTm / span : 0));
+  const table = {
+    away: { on: false, tone: "wait", label: "대기 중" },
+    arriving: { on: true, tone: "arriving", label: "들어오는 중" },
+    docked: { on: true, tone: "docked", label: "탑승 시간" },
+    closing: { on: true, tone: "closing", label: "문 닫힘!" },
+    closed: { on: true, tone: "closed", label: "탑승 마감" },
+    boarded: { on: true, tone: "boarded", label: "탑승 완료!" },
+    departing: { on: true, tone: "gone", label: "출발!" },
+    gone: { on: true, tone: "gone", label: "출발" }
+  };
+  const row = table[phase] || table.away;
+  const showClock = phase !== "boarded" && phase !== "departing" && phase !== "gone";
+  return {
+    on: row.on, tone: row.tone, label: row.label, left, pct,
+    text: showClock ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "ITX",
+    closingSoon: safeTm <= c.doorCloseLead
+  };
+}
+// Move the 2층 ITX-Cheongchun train and slide its platform-side door panels (0 = open, 1 = closed).
+function renderItxTrain(state, config) {
+  if (!chuncheonTrain || !chuncheonTrain.root) return;
+  const c = config || ITX_DEFAULTS;
+  chuncheonTrain.root.position.x = (c.platformX ?? ITX_DEFAULTS.platformX) + state.offset * (c.startOffset ?? ITX_DEFAULTS.startOffset);
+  const slide = chuncheonTrain.doors.length ? ITX_DOOR_SLIDE : 0;
+  for (const door of chuncheonTrain.doors) door.mesh.position.x = door.baseX + door.dir * (1 - state.doors) * slide;
+}
+
 /* ---------------- AI Racer Transport ---------------- */
 // Any region with region.transport can place rental stations along a leg (leg.stations, placed by Aa()).
 // Riders marked in AI_BIKE_PREF hop on the region's transport model when they pass a station, ride up to the
@@ -2414,6 +2545,9 @@ var w9 = class {
     this.gullHits = 0;
     this.gullAlert = false;
     if (this.gullCfg) ensureGullVisuals();
+    this.itxCfg = itxTrainConfig(activeRegion);
+    this.itx = D0?.itx || null;
+    this.itxSpan = e.time;
     this.t = 0;
     this.cd = 3.6;
     this.turn = 0;
@@ -2528,6 +2662,10 @@ var w9 = class {
     }
     if (this.gullCfg) {
       this.uGull = r0("div", "gull-alert", '<span>갈매기 떼!</span><b>Space 점프로 쫓아내기</b>', T1);
+    }
+    this.uItx = null;
+    if (this.itxCfg) {
+      this.uItx = r0("div", "itx", '<span class="iico">2F</span><div class="imain"><div class="itop"><b>ITX 청춘 2층 열차</b><em>대기 중</em></div><div class="ibar"><i></i></div></div><strong><i>0:00</i></strong>', T1);
     }
 
     let t = r0(
@@ -2843,6 +2981,7 @@ var w9 = class {
     }
 
     this.updateBusanGimmicks(e, !!(this.bt > 0 || this.bo));
+    this.updateChuncheonGimmicks(e);
 
     // Coupon pickup + Combo Streak Fever
     e5.begin();
@@ -3064,6 +3203,38 @@ var w9 = class {
     this.gulls = this.gulls.filter(g => !g.done);
     renderBusanGulls(this.gulls);
     if (this.uGull) this.uGull.classList.toggle("on", this.gulls.some(g => g.state === "warn" || g.state === "dive"));
+  }
+  updateChuncheonGimmicks(e) {
+    const cfg = this.itxCfg, state = this.itx;
+    if (!cfg || !state) return;
+    const events = itxTrainStep(state, {
+      tm: this.tm,
+      onReturn: !!this.L.returnLeg,
+      finished: this.done > 0,
+      expired: this.tm <= 0
+    }, e, cfg);
+    for (const ev of events) this.itxEvent(ev, cfg);
+    renderItxTrain(state, cfg);
+    if (this.uItx) {
+      const hud = itxTrainHudState(state, this.tm, this.itxSpan, cfg);
+      this.uItx.className = "itx" + (hud.on ? " on " + hud.tone : "");
+      if (hud.on) {
+        this.uItx.querySelector(".itop em").textContent = hud.label;
+        this.uItx.querySelector("strong i").textContent = hud.text;
+        this.uItx.querySelector(".ibar i").style.transform = `scaleX(${hud.pct})`;
+      }
+    }
+  }
+  itxEvent(ev, cfg) {
+    if (ev === "arrive") { N0("itxHorn"); F1(cfg.hint, "hot", 2400); }
+    else if (ev === "docked") { N0("chime"); F1(cfg.dockHint, "", 2200); }
+    else if (ev === "doorClose") { N0("itxDoor"); F1(cfg.doorHint, "bad", 2400); }
+    else if (ev === "horn") { N0("itxHorn"); F1(cfg.hornHint, "bad", 2200); }
+    else if (ev === "board") {
+      N0("itxHorn");
+      F1(cfg.boardHint, "good", 1800);
+      if (this.itx && this.itx.tight) setTimeout(() => F1(cfg.tightHint, "hot", 2200), 900);
+    } else if (ev === "depart") { N0("whoosh"); }
   }
   finish() {
     this.done = 0.001;
@@ -3465,6 +3636,66 @@ function productGeometry(key) {
       shape.set("#f6f1e3", { r: 0.6 }).box(0, 0.096, 0, 0.028, 0.006, 0.123).box(0, 0.096, 0, 0.153, 0.006, 0.026);
       shape.set("#f5c75a", { r: 0.55 }).ball(-0.025, 0.109, 0, 0.028, 0.016, 0.018, 9).ball(0.025, 0.109, 0, 0.028, 0.016, 0.018, 9);
       shape.set("#1a5f98", { r: 0.7 }).ball(0, 0.108, 0, 0.01, 0.012, 0.012, 7);
+      break;
+    case "gamjaBbang":
+      shape.ball(0, 0.045, 0, 0.068, 0.045, 0.052, 14);
+      shape.set("#9a6a2c", { r: 0.86 });
+      for (let index = 0; index < 5; index++) shape.ball(-0.04 + index * 0.02, 0.086 - (index % 2) * 0.006, (index % 3 - 1) * 0.018, 0.008, 0.005, 0.008, 6);
+      shape.set("#f7e3ae", { r: 0.7 }).rbox(0, 0.088, 0, 0.05, 0.006, 0.014, 0.004, 0.5).rbox(0, 0.088, 0, 0.05, 0.006, 0.014, 0.004, -0.5);
+      shape.set("#e8b64c", { r: 0.7 }).ball(0.03, 0.058, 0.03, 0.02, 0.012, 0.016, 8);
+      break;
+    case "riceBread":
+      shape.rbox(0, 0.036, 0, 0.155, 0.066, 0.105, 0.03);
+      shape.set("#fffaf0", { r: 0.76 }).rbox(0, 0.074, 0, 0.14, 0.03, 0.09, 0.02);
+      shape.set("#4b9fd2", { r: 0.6 }).rbox(0, 0.092, 0.01, 0.1, 0.008, 0.026, 0.004, 0.3);
+      shape.set("#2f7fb8", { r: 0.6 }).ball(0.04, 0.096, -0.022, 0.014, 0.006, 0.012, 7);
+      break;
+    case "dakgalbiKit":
+      shape.rbox(0, 0.036, 0, 0.19, 0.07, 0.14, 0.03);
+      shape.set("#eef5f8", { r: 0.15, e: 0.12 }).rbox(0, 0.078, 0, 0.175, 0.026, 0.125, 0.015);
+      shape.set("#c94a2e", { r: 0.6 }).rbox(-0.015, 0.094, -0.01, 0.11, 0.016, 0.075, 0.01);
+      shape.set("#e2693a", { r: 0.65 }).ball(-0.045, 0.104, 0.008, 0.024, 0.012, 0.022, 8).ball(-0.005, 0.104, -0.02, 0.022, 0.012, 0.02, 8);
+      shape.set("#5aa04a", { r: 0.7 }).rbox(0.03, 0.107, 0.02, 0.03, 0.008, 0.01, 0.003, 0.4);
+      shape.set("#fff8ea", { r: 0.7 }).rbox(0.06, 0.096, 0.02, 0.05, 0.014, 0.05, 0.006);
+      break;
+    case "makguksuKit":
+      shape.cyl(0, 0.032, 0, 0.074, 0.068, 0.056, 16);
+      shape.set("#d9c28a", { r: 0.65 }).cyl(0, 0.07, 0, 0.07, 0.07, 0.016, 16);
+      shape.set("#8c6d3f", { r: 0.7 });
+      for (let index = 0; index < 5; index++) shape.rbox(-0.032 + index * 0.016, 0.082, (index % 2 ? 0.014 : -0.012), 0.012, 0.008, 0.075, 0.003, 0.25);
+      shape.set("#c94a2e", { r: 0.6 }).rbox(0.036, 0.092, -0.03, 0.04, 0.014, 0.03, 0.006, 0.4);
+      shape.set("#5a9d61", { r: 0.72 }).ball(-0.04, 0.088, 0.03, 0.014, 0.006, 0.012, 7);
+      break;
+    case "dakgalbiRiceball":
+      shape.set("#fbf6e8", { r: 0.7 }).cyl(0, 0.045, 0, 0.062, 0.055, 0.07, 3, Math.PI / 6);
+      shape.set("#1f2a22", { r: 0.8 }).rbox(0, 0.035, 0.04, 0.055, 0.06, 0.02, 0.008);
+      shape.set("#c94a2e", { r: 0.62 }).ball(0, 0.088, 0, 0.034, 0.014, 0.03, 9);
+      shape.set("#f0a23c", { r: 0.65 }).ball(0.018, 0.098, 0.01, 0.014, 0.008, 0.014, 7);
+      shape.set("#5a9d61", { r: 0.72 }).rbox(-0.016, 0.1, -0.01, 0.02, 0.006, 0.008, 0.002, 0.3);
+      break;
+    case "jatGift":
+      shape.rbox(0, 0.05, 0, 0.17, 0.1, 0.13, 0.016);
+      shape.set("#2f6b4a", { r: 0.62 }).box(0, 0.102, 0, 0.03, 0.008, 0.133).box(0, 0.102, 0, 0.173, 0.008, 0.03);
+      shape.set("#f4e6c0", { r: 0.7 }).rbox(0.04, 0.052, 0.066, 0.07, 0.045, 0.01, 0.004);
+      shape.set("#d9a24c", { r: 0.7 }).ball(-0.03, 0.116, 0, 0.026, 0.016, 0.018, 9).ball(0.03, 0.116, 0, 0.026, 0.016, 0.018, 9);
+      shape.set("#7a5a2c", { r: 0.75 }).ball(0, 0.132, 0, 0.028, 0.03, 0.028, 9);
+      shape.set("#3f8a5a", { r: 0.7 }).ball(0, 0.16, 0, 0.014, 0.012, 0.014, 7);
+      break;
+    case "jatGangjeong":
+      shape.rbox(0, 0.036, 0, 0.12, 0.06, 0.095, 0.016);
+      shape.set("#e8c176", { r: 0.7 });
+      for (let index = 0; index < 6; index++) shape.ball(-0.04 + (index % 3) * 0.04, 0.068, index < 3 ? -0.02 : 0.022, 0.014, 0.01, 0.014, 6);
+      shape.set("#f7e7bd", { r: 0.72 });
+      for (let index = 0; index < 4; index++) shape.rbox(-0.03 + index * 0.022, 0.07, (index % 2 ? 0.008 : -0.006), 0.016, 0.01, 0.016, 0.004, 0.5);
+      shape.set("#c9964f", { r: 0.75 }).ball(0.03, 0.074, 0.022, 0.014, 0.009, 0.014, 7);
+      break;
+    case "friedMandoo":
+      shape.ball(0, 0.045, 0, 0.066, 0.046, 0.055, 14);
+      shape.ball(0, 0.082, -0.02, 0.05, 0.03, 0.04, 12);
+      shape.set("#b97a2e", { r: 0.82 });
+      for (let index = 0; index < 5; index++) shape.ball(-0.032 + index * 0.016, 0.1 - Math.abs(index - 2) * 0.004, -0.03, 0.009, 0.008, 0.009, 6);
+      shape.set("#e8b860", { r: 0.7 }).ball(0.03, 0.07, 0.03, 0.018, 0.012, 0.016, 8);
+      shape.set("#f7dd9a", { r: 0.72 }).rbox(-0.02, 0.05, 0.04, 0.03, 0.008, 0.02, 0.004, 0.3);
       break;
   }
   return shape.build();
@@ -4618,7 +4849,7 @@ function drawStationPackTable(f, r, z, i, spec) {
   f.set("#dfe5e8", { r: 0.4, me: 0.3 }).rbox(r, 0.28, z, 1.84, 0.05, 1.04, 0.02);
   f.set("#f1f4f5", { r: 0.32, me: 0.25 }).rbox(r, 0.9, z, 2.1, 0.1, 1.3, 0.04);
   f.set(spec.accent, { r: 0.6 }).box(r, 0.86, z + 0.65, 1.98, 0.06, 0.02);
-  const gift = i.model === "parcel" || i.model === "busanGiftBox";
+  const gift = i.model === "parcel" || i.model === "busanGiftBox" || i.model === "jatGift";
   if (gift) {
     // 선물 포장: 포장지를 두른 상자와 리본, 남는 포장지 롤
     const gifts = [[-0.62, -0.12, 0.54, 0.34, 0.46], [-0.05, -0.16, 0.46, 0.28, 0.4], [0.46, -0.1, 0.4, 0.24, 0.36]];
@@ -5837,6 +6068,8 @@ function E6(index, practice = false, startStep = null) {
   };
   const wc = warmthConfig(activeRegion);
   if (wc && Object.keys(got).some(key => wc.warmProducts.includes(key) && got[key] > 0)) D0.warm = warmthInit(wc);
+  const itxCfg = itxTrainConfig(activeRegion);
+  D0.itx = itxCfg ? itxTrainInit(itxCfg) : null;
   B4(playCurrentStep);
 }
 
@@ -6110,6 +6343,8 @@ function tg() {
     if (D0.courseKey === "extra") unlockAch("extra_clear");
     if (c === "S") unlockAch("rank_s");
     if (D0.warmResult?.kind === "warm") unlockAch("warm_eomuk");
+    if (D0.itx?.boarded) unlockAch("itx_boarder");
+    if (D0.itx?.tight) unlockAch("itx_tight");
   }
   if (D0.coins >= 30) unlockAch("coupon30");
 
@@ -6120,10 +6355,13 @@ function tg() {
   const warmLine = wr && wr.kind !== "none"
     ? `<div class="warmout ${wr.kind}">${wr.kind === "warm" ? `♨ 어묵 보온 성공! ${Math.round(wr.temp)}°C · 상태 +${wr.bonus}%` : wr.kind === "lukewarm" ? `❄ 어묵이 미지근해졌어요 (${Math.round(wr.temp)}°C) · 상태 -${wr.penalty}%` : `♨ 어묵이 식는 중 (${Math.round(wr.temp)}°C) · 보온 보너스 없음`}</div>`
     : "";
+  const itxLine = D0.itx?.boarded
+    ? `<div class="warmout itxout">🚆 2층 ITX 청춘 열차에 탑승했습니다${D0.itx.tight ? " · 문 닫히기 직전 탑승!" : ""}</div>`
+    : "";
   let l = r0(
     "div",
     "rc",
-    `<div class="gr g${c}">${c}</div><h2>${p ? (D0.course.fictional ? "번외편 완수!" : "심부름 완수!") : `${activeRegion.item} ${t - s}개를 못 샀어요`}</h2>${warmLine}<ul class="rcl"><li>심부름값 <i>${s}/${t}개 · ${activeRegion.item} 상태 ${Math.round(D0.ok)}%</i><b>${K1(i)}</b></li><li>남은 시간 <i>${Ke(D0.time)}</i><b>${K1(r)}</b></li><li>쿠폰 <i>${D0.coins}장${D0.maxCombo >= 5 ? ` · 최대 ${D0.maxCombo}콤보` : ""}</i><b>${K1(o + comboBonus)}</b></li>${D0.rk.length ? `<li>도착 순위 <i>${D0.rk.map(u => u + "등").join(" · ")}</i><b>${K1(a)}</b></li>` : ""}</ul><div class="sum"><span>받은 돈</span><b>${K1(f)}</b></div>`,
+    `<div class="gr g${c}">${c}</div><h2>${p ? (D0.course.fictional ? "번외편 완수!" : "심부름 완수!") : `${activeRegion.item} ${t - s}개를 못 샀어요`}</h2>${warmLine}${itxLine}<ul class="rcl"><li>심부름값 <i>${s}/${t}개 · ${activeRegion.item} 상태 ${Math.round(D0.ok)}%</i><b>${K1(i)}</b></li><li>남은 시간 <i>${Ke(D0.time)}</i><b>${K1(r)}</b></li><li>쿠폰 <i>${D0.coins}장${D0.maxCombo >= 5 ? ` · 최대 ${D0.maxCombo}콤보` : ""}</i><b>${K1(o + comboBonus)}</b></li>${D0.rk.length ? `<li>도착 순위 <i>${D0.rk.map(u => u + "등").join(" · ")}</i><b>${K1(a)}</b></li>` : ""}</ul><div class="sum"><span>받은 돈</span><b>${K1(f)}</b></div>`,
     $3
   );
   ef(l, 1);
@@ -6136,6 +6374,17 @@ function tg() {
 
 function sg(n, e) {
   m5 += n;
+  if (activeRegion.id === "chuncheon" && D0?.itx) {
+    const itxCfg = itxTrainConfig(activeRegion);
+    if (itxCfg) {
+      const itxPhase = D0.itx.phase;
+      if (itxPhase === "boarded" || itxPhase === "departing") {
+        const events = itxTrainStep(D0.itx, { tm: Infinity, onReturn: false, finished: false, expired: false }, n, itxCfg);
+        for (const ev of events) if (ev === "gone") N0("whoosh");
+      }
+      renderItxTrain(D0.itx, itxCfg);
+    }
+  }
   let [t, s, i, r] = activeRegion.resultView(mapAnchors), o = Math.sin(m5 * 0.11) * 2.2, a = s[0] - t[0], f = s[1] - t[1], p = Math.hypot(a, f),
     c = t[0] - (f / p) * o, l = t[1] + (a / p) * o;
   f1.position.set(c, i + Math.sin(m5 * 0.16) * 0.15, l);
@@ -6166,9 +6415,9 @@ function sg(n, e) {
   addEventListener("resize", gn);
 
   await Promise.all([
-    document.fonts.load("40px BHS", "성심당 제주 항구 부산 특산물 가게"),
-    document.fonts.load("700 20px PT", "성심당 제주 항구 부산 특산물 가게"),
-    document.fonts.load("400 20px PT", "성심당 제주 항구 부산 특산물 가게"),
+    document.fonts.load("40px BHS", "성심당 제주 항구 부산 춘천 특산물 가게"),
+    document.fonts.load("700 20px PT", "성심당 제주 항구 부산 춘천 특산물 가게"),
+    document.fonts.load("400 20px PT", "성심당 제주 항구 부산 춘천 특산물 가게"),
     document.fonts.load("40px BEB", "0123456789")
   ]);
   await document.fonts.ready;
@@ -6296,7 +6545,8 @@ function sg(n, e) {
     get zone() { return R2; },
     gulls: () => a2?.gulls || [],
     warm: () => a2?.warm || D0?.warm || null,
-    gimmickHelpers: { seagullConfig, seagullBegin, seagullStep, seagullWingFrame, warmthConfig, warmthInit, warmthStep, warmthMood, warmthOutcome },
+    itx: () => a2?.itx || D0?.itx || null,
+    gimmickHelpers: { seagullConfig, seagullBegin, seagullStep, seagullWingFrame, warmthConfig, warmthInit, warmthStep, warmthMood, warmthOutcome, itxTrainConfig, itxTrainInit, itxTrainStep, itxTrainHudState },
     modals: () => modalStack.length,
     eulReul
   };

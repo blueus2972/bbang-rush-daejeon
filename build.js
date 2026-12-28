@@ -12,10 +12,12 @@ const modules = [
   'regions/daejeon.js',
   'regions/jeju.js',
   'regions/busan.js',
+  'regions/chuncheon.js',
   'regions/index.js',
   'engine-core.js',
   'regions/jeju-map.js',
   'regions/busan-map.js',
+  'regions/chuncheon-map.js',
   'game.js'
 ];
 const bundled = modules.map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');

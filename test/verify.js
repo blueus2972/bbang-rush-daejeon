@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const pubDir = path.join(__dirname, '..', 'public');
 const requiredFiles = [
   'index.html', 'app.js', 'css/fonts.css', 'css/style.css',
-  'assets/jangteo-icon.png', 'assets/daejeon-bakery.webp', 'assets/jeju-market.webp', 'assets/busan-market.webp'
+  'assets/jangteo-icon.png', 'assets/daejeon-bakery.webp', 'assets/jeju-market.webp', 'assets/busan-market.webp', 'assets/chuncheon-market.webp'
 ];
 
 for (const f of requiredFiles) {
@@ -75,7 +75,7 @@ assert.equal(firstCollision[1], null);
 console.log('PASS: traffic collisions are initialized on map entry');
 
 // Check regional data before the WebGL engine starts.
-const regionSource = ['daejeon.js', 'jeju.js', 'busan.js', 'index.js'].map(file =>
+const regionSource = ['daejeon.js', 'jeju.js', 'busan.js', 'chuncheon.js', 'index.js'].map(file =>
   fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', file), 'utf8')
 ).join('\n');
 const regions = vm.runInNewContext(regionSource + '\nREGIONS;');
@@ -203,6 +203,66 @@ for (const [id, leg] of Object.entries(busanRegion.legs)) {
 }
 console.log('PASS: Busan region schema, stores, ten products, gimmicks, transport and tycoon');
 
+// Chuncheon: three signature stops, eight specialties (five named local specialties), the ITX train gimmick,
+// the lakeside bike and a food-specific tycoon shop at ITX Chuncheon station.
+const chuncheonRegion = regions.find(region => region.id === 'chuncheon');
+assert.ok(chuncheonRegion, 'Missing Chuncheon region');
+assert.equal(chuncheonRegion.saveKey, 'bbangrush_v2_chuncheon');
+assert.equal(chuncheonRegion.name, '춘천');
+assert.equal(chuncheonRegion.courses.main.start, 'ITX 춘천역');
+assert.equal(chuncheonRegion.courses.main.departure, 'ITX');
+assert.equal(chuncheonRegion.courses.main.steps.flatMap(step => step.store ? [step.store] : []).join(','),
+  'chuncheonDakgalbi,chuncheonCafe,chuncheonMarket');
+assert.equal(Object.keys(chuncheonRegion.products).length, 8);
+for (const key of ['chuncheonGamjaBbang', 'chuncheonSowangRiceBread', 'chuncheonDakgalbiKit',
+  'chuncheonMakguksuKit', 'chuncheonDakgalbiRiceball', 'chuncheonJatGift', 'chuncheonJatGangjeong', 'chuncheonFriedMandoo']) {
+  assert.ok(chuncheonRegion.products[key], `Missing Chuncheon product: ${key}`);
+  assert.ok(chuncheonRegion.lore[key], `Missing Chuncheon lore: ${key}`);
+}
+assert.equal(chuncheonRegion.products.chuncheonGamjaBbang.n, '춘천 감자빵');
+assert.equal(chuncheonRegion.products.chuncheonDakgalbiKit.n, '닭갈비 밀키트');
+assert.equal(chuncheonRegion.products.chuncheonMakguksuKit.n, '막국수 키트');
+assert.equal(chuncheonRegion.products.chuncheonSowangRiceBread.n, '소양강 쌀빵');
+assert.equal(chuncheonRegion.products.chuncheonJatGift.n, '잣 선물세트');
+for (const storeKey of ['chuncheonDakgalbi', 'chuncheonCafe', 'chuncheonMarket']) {
+  const store = chuncheonRegion.stores[storeKey];
+  assert.ok(chuncheonRegion.courses.main.map[storeKey], `Missing Chuncheon route map point: ${storeKey}`);
+  for (const key of store.only) assert.ok(store.st.some(([item]) => item === key), `${storeKey}: ${key} not on shelf`);
+  for (const [key] of store.st) assert.ok(store.only.includes(key), `${storeKey}: ${key} not limited`);
+}
+assert.equal(chuncheonRegion.stores.chuncheonDakgalbi.only.join(','), 'chuncheonDakgalbiKit,chuncheonMakguksuKit,chuncheonDakgalbiRiceball');
+assert.equal(chuncheonRegion.stores.chuncheonCafe.only.join(','), 'chuncheonGamjaBbang,chuncheonSowangRiceBread');
+assert.equal(chuncheonRegion.stores.chuncheonMarket.only.join(','), 'chuncheonJatGift,chuncheonJatGangjeong,chuncheonFriedMandoo');
+assert.ok(chuncheonRegion.stores.chuncheonDakgalbi.n.includes('명동 닭갈비 골목'), 'Chuncheon dakgalbi alley store name');
+assert.ok(chuncheonRegion.stores.chuncheonCafe.n.includes('감자빵 카페'), 'Chuncheon potato bread cafe name');
+assert.ok(chuncheonRegion.stores.chuncheonMarket.n.includes('중앙시장'), 'Chuncheon market store name');
+assert.ok(chuncheonRegion.gimmicks?.itxTrain?.enabled, 'Chuncheon must configure the ITX train gimmick');
+const itxGimmick = chuncheonRegion.gimmicks.itxTrain;
+assert.ok(itxGimmick.arriveTime > 0 && itxGimmick.doorTime > 0 && itxGimmick.departTime > 0 && itxGimmick.boardDelay > 0);
+assert.ok(itxGimmick.doorCloseLead > itxGimmick.hornLead && itxGimmick.hornLead > 0, 'Doors close before the departure horn');
+assert.ok(itxGimmick.startOffset > 0 && Number.isFinite(itxGimmick.platformX));
+assert.ok(itxGimmick.hint.includes('ITX 청춘') && itxGimmick.doorHint.includes('문이 닫힙니다') && itxGimmick.hornHint.includes('기적'));
+for (const id of ['chuncheon_rider', 'itx_boarder', 'itx_tight', 'tycoon3', 'first_clear', 'rank_s']) {
+  assert.ok(chuncheonRegion.achievements.some(a => a.id === id), `Missing Chuncheon achievement: ${id}`);
+}
+assert.equal(chuncheonRegion.transport.id, 'chuncheonBike');
+assert.equal(chuncheonRegion.transport.name, '호반 자전거');
+assert.equal(chuncheonRegion.transport.model, 'lakeBike');
+assert.ok(chuncheonRegion.tycoon.storeName.includes('ITX 춘천역'));
+assert.ok(chuncheonRegion.tycoon.name.includes('춘천'));
+assert.ok(chuncheonRegion.stops.some(stop => stop.mode === 'tycoon'));
+assert.equal(chuncheonRegion.stops.filter(stop => !stop.mode).length, 5, 'Chuncheon route: station, three shops and the return');
+assert.equal(Math.round(chuncheonRegion.tycoon.production.chuncheonGamjaBbang[0] * 100), -1065);
+for (const [id, leg] of Object.entries(chuncheonRegion.legs)) {
+  assert.ok(leg.race && !leg.bike, `Chuncheon leg ${id} should be a running race leg`);
+  assert.ok(Array.isArray(leg.stations) && leg.stations.length >= 2, `Chuncheon leg ${id} needs bike stations`);
+  assert.ok(leg.transition == null || (chuncheonRegion.courses.main.map[leg.transition.from] && chuncheonRegion.courses.main.map[leg.transition.to]),
+    `Chuncheon leg ${id} transition must land on the map`);
+}
+assert.equal(chuncheonRegion.legs[20].returnLeg, true, 'Leg 20 returns to ITX Chuncheon station');
+assert.ok(chuncheonRegion.legs[17].p[0][1] > 240 && chuncheonRegion.legs[20].p.at(-1)[1] > 240, 'Chuncheon course starts and ends at the station forecourt');
+console.log('PASS: Chuncheon region schema, stores, eight products, ITX train gimmick, transport and tycoon');
+
 // Tycoon station models: every Jeju and Busan production station names an explicit cooking/packing
 // station kind (no bakery oven for eomuk, gukbap, milmyeon, citrus or rice cakes), Daejeon keeps
 // the oven, the labels follow the station kinds, and every kind has a bounded voxel builder.
@@ -249,6 +309,41 @@ for (const [regionId, expected] of Object.entries(expectedStations)) {
   }
 }
 const daejeonShop = regions.find(r => r.id === 'daejeon').tycoon;
+// Chuncheon tycoon stations follow the item: 감자빵·쌀빵 bake in the bakery oven, 닭갈비 밀키트 cooks on the
+// hot iron griddle, and 막국수 키트·잣 선물세트 are packed at the packaging bench.
+const chuncheonShop = chuncheonRegion.tycoon;
+const expectedChuncheonStations = {
+  chuncheonGamjaBbang: 'oven', chuncheonSowangRiceBread: 'oven', chuncheonDakgalbiKit: 'griddle',
+  chuncheonMakguksuKit: 'packTable', chuncheonJatGift: 'packTable'
+};
+assert.deepEqual(Object.keys(chuncheonShop.production).sort(), Object.keys(expectedChuncheonStations).sort(), 'chuncheon: production station list');
+for (const [key, kind] of Object.entries(expectedChuncheonStations)) {
+  const entry = chuncheonShop.production[key];
+  assert.equal(entry[2], kind, `chuncheon ${key}: station kind must be explicit`);
+  assert.equal(ST.stationKind(chuncheonShop, key), kind, `chuncheon ${key}: resolved station kind`);
+  assert.ok(ST.STATION_KINDS[kind], `chuncheon ${key}: unknown station kind ${kind}`);
+}
+assert.ok(['chuncheonGamjaBbang', 'chuncheonSowangRiceBread'].every(key => expectedChuncheonStations[key] === 'oven'), 'Chuncheon breads use the bakery oven');
+assert.equal(expectedChuncheonStations.chuncheonDakgalbiKit, 'griddle', 'Dakgalbi meal kit uses the hot iron griddle');
+assert.ok(['chuncheonMakguksuKit', 'chuncheonJatGift'].every(key => expectedChuncheonStations[key] === 'packTable'), 'Kit and gift set use the packaging bench');
+const chuncheonStationLabels = ST.stationLabels(chuncheonShop);
+assert.equal(chuncheonStationLabels.join(','), '오븐,철판,포장대', 'Chuncheon station labels follow production order');
+const chuncheonHint = ST.fillStationTokens(chuncheonShop.supplyHint, chuncheonShop);
+assert.ok(!chuncheonHint.includes('{station}'), 'chuncheon: supply hint tokens must be filled');
+for (const label of chuncheonStationLabels) {
+  assert.ok(chuncheonHint.includes(label), `chuncheon: supply hint is missing the ${label} station`);
+  assert.ok(ST.fillStationTokens(chuncheonShop.supplyUpgrade[0], chuncheonShop).includes(label), `chuncheon: upgrade label is missing the ${label} station`);
+}
+const chuncheonUpgradeName = ST.fillStationTokens(chuncheonShop.supplyUpgrade[0], chuncheonShop);
+assert.ok(!chuncheonUpgradeName.includes('{station}'), 'chuncheon: upgrade label tokens must be filled');
+for (const [key, name] of chuncheonShop.facilities) {
+  if (chuncheonShop.production[key]) assert.ok(name.includes(ST.STATION_KINDS[chuncheonShop.production[key][2]].label), `chuncheon ${key}: facility label "${name}" must name its station`);
+}
+assert.ok(chuncheonShop.wingRequired.every(key => key === 'wing' || chuncheonShop.production[key] || chuncheonShop.facilities.some(([id]) => id === key)), 'chuncheon: invalid wing requirement');
+for (const key of chuncheonShop.wingRequired.filter(key => key !== 'wing' && key !== 'run3')) {
+  assert.ok(chuncheonShop.production[key][1] > 4.6, `chuncheon ${key}: wing item shelf must sit behind the fence`);
+}
+console.log('PASS: Chuncheon tycoon stations match each item (bread oven, dakgalbi griddle, kit/gift packing bench)');
 for (const key of ['soboro', 'chive', 'echo', 'baguette']) {
   assert.equal(daejeonShop.production[key].length, 2, `Daejeon ${key}: bakery items keep the default oven`);
   assert.equal(ST.stationKind(daejeonShop, key), 'oven', `Daejeon ${key}: must keep the bakery oven`);
@@ -260,6 +355,7 @@ for (const kind of ['fryer', 'pot', 'steamer', 'griddle', 'grill']) assert.ok(ST
 for (const kind of ['packTable', 'citrusSorter']) assert.equal(ST.STATION_KINDS[kind].steam, undefined, `${kind} should not give off steam`);
 assert.ok(gameSrc.includes('STATION_DRAWERS[kind](f, r, t3 - 0.35, i, this.spec)'), 'make() must draw the station model kind');
 assert.ok(gameSrc.includes('const kind = STATION_DRAWERS[type] ? type : type === "cold" ? "cold" : "oven"'), 'unknown station kinds fall back to the oven');
+assert.ok(gameSrc.includes('const gift = i.model === "parcel" || i.model === "busanGiftBox" || i.model === "jatGift"'), 'the 잣 선물세트 gift wraps at the packaging bench');
 assert.ok(gameSrc.includes('STATION_KINDS[stationKind(this.spec, a.k)].steam'), 'cooking stations must emit steam while running');
 assert.ok(gameSrc.includes('fillStationTokens(spec.supplyUpgrade[0], spec)'), 'upgrade label must follow the station kinds');
 assert.ok(gameSrc.includes('fillStationTokens(this.spec.supplyHint, this.spec)'), 'tutorial hint must follow the station kinds');
@@ -267,7 +363,9 @@ assert.ok(!gameSrc.includes('f.set("#f5e2bd", { r: 0.72 }).rbox(r, 0.82, t3 - 0.
 // Run every drawer against a recording brick builder: solid parts, finite numbers, no NaN and within the 2.3-wide station bay.
 const profiles = [
   { c: '#f9942b', model: 'citrus' }, { c: '#ed792a', model: 'hallabong' }, { c: '#c56639', model: 'parcel' },
-  { c: '#3f88c5', model: 'busanGiftBox' }, { c: '#835a67', model: 'riceCake' }, { c: '#d6a04c', model: 'bungeoppang' }
+  { c: '#3f88c5', model: 'busanGiftBox' }, { c: '#835a67', model: 'riceCake' }, { c: '#d6a04c', model: 'bungeoppang' },
+  { c: '#6b4a2a', model: 'jatGift' }, { c: '#e0a83a', model: 'gamjaBbang' }, { c: '#c94a2e', model: 'dakgalbiKit' },
+  { c: '#f2e3c2', model: 'riceBread' }, { c: '#d9c28a', model: 'makguksuKit' }
 ];
 for (const kind of Object.keys(ST.STATION_DRAWERS)) {
   for (const product of profiles) {
@@ -349,6 +447,73 @@ for (const street of busanDistrict.names) {
   }
 }
 console.log('PASS: Busan buildings, pedestrian routes and site map');
+
+// Chuncheon map: lake-side grid, three shops, ITX station, platform and the 2층 ITX-Cheongchun train model.
+const chuncheonMap = fs.readFileSync(path.join(pubDir, '..', 'src', 'regions', 'chuncheon-map.js'), 'utf8');
+const chuncheonMapParts = chuncheonMap.split('function installChuncheonMap()')[0];
+const chuncheonDistrict = vm.runInNewContext(regionSource + '\n' + chuncheonMapParts + '\nchuncheonDistrict();');
+assert.ok(chuncheonDistrict.blds.length >= 100, 'Chuncheon streets should have buildings along the routes');
+for (const site of ['chuncheonDakgalbi', 'chuncheonCafe', 'chuncheonMarket', 'station', 'platform']) {
+  assert.ok(chuncheonDistrict.sites[site], `Missing Chuncheon site: ${site}`);
+}
+assert.equal(chuncheonDistrict.zebra.length, 14, 'Chuncheon crosswalk list should match the designed intersections');
+assert.equal(chuncheonDistrict.lanes.length, 10, 'Chuncheon should have five two-way roads');
+for (const street of chuncheonDistrict.names) {
+  for (let index = 0; index < street.p.length; index += 2) {
+    const [x, z] = street.p.slice(index, index + 2);
+    assert.ok(x >= chuncheonDistrict.b[0] && x <= chuncheonDistrict.b[2] && z >= chuncheonDistrict.b[1] && z <= chuncheonDistrict.b[3],
+      `Chuncheon walkers must stay on the map: ${street.n}`);
+  }
+}
+// The ITX-Cheongchun train: two double-decker cars, an upper and a lower window deck, two cabs and sliding door panels.
+function VoxelRecorder() {
+  const calls = [];
+  this.calls = calls;
+  for (const method of ['set', 'rbox', 'box', 'cyl', 'ball', 'bar']) this[method] = (...args) => { calls.push([method, ...args]); return this; };
+  this.build = () => ({ calls });
+}
+const itxTrain = vm.runInNewContext(
+  chuncheonMapParts + '\n({ body: itxCheongchunBodyGeo(), door: itxDoorPanelGeo(), centers: ITX_CAR_CENTERS, doorOffsets: ITX_DOOR_OFFSETS, slide: ITX_DOOR_SLIDE, trackZ: CHUNCHEON_TRACK_Z, platformX: CHUNCHEON_PLATFORM_X });',
+  { A0: VoxelRecorder }
+);
+assert.equal(itxTrain.centers.length, 2, 'ITX-Cheongchun should have two coupled double-decker cars');
+assert.equal(itxTrain.doorOffsets.length, 2, 'Each car has two platform-side doors');
+assert.ok(itxTrain.slide > 0 && itxTrain.slide < 0.8, 'Door panels slide by a visible amount');
+const trainBody = itxTrain.body.calls;
+assert.ok(trainBody.filter(c => c[0] !== 'set').length >= 90, 'ITX-Cheongchun body should be a detailed voxel model');
+let minX = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+for (const call of trainBody) {
+  if (call[0] === 'set') continue;
+  for (const v of call.slice(1)) {
+    if (Array.isArray(v)) assert.ok(v.length === 3 && v.every(Number.isFinite), 'invalid ITX bar coordinate');
+    else assert.ok(Number.isFinite(v), 'non-finite ITX voxel number');
+  }
+  const [tag, x, y, z, hw, hh, hd] = call;
+  if (tag === 'box' || tag === 'rbox') {
+    minX = Math.min(minX, x - hw / 2); maxX = Math.max(maxX, x + hw / 2);
+    maxY = Math.max(maxY, y + hh / 2); maxZ = Math.max(maxZ, Math.abs(z) + hd / 2);
+  } else if (tag === 'cyl') {
+    minX = Math.min(minX, x - Math.max(hw, hh)); maxX = Math.max(maxX, x + Math.max(hw, hh));
+    maxZ = Math.max(maxZ, Math.abs(z) + Math.max(hw, hh));
+  } else if (tag === 'ball') {
+    maxY = Math.max(maxY, y + hh); maxZ = Math.max(maxZ, Math.abs(z) + hd);
+  } else if (tag === 'bar') {
+    for (const p of [call[1], call[2]]) maxY = Math.max(maxY, p[1]);
+  }
+}
+assert.ok(minX <= -23 && maxX >= 23, 'ITX cabs should cap both ends of the train');
+assert.ok(maxX - minX > 44 && maxX - minX < 50, `ITX train length should span two cars (${(maxX - minX).toFixed(1)}m)`);
+assert.ok(maxY > 4.8 && maxY <= 5.6, `ITX double-decker height plus pantograph (${maxY.toFixed(2)}m)`);
+assert.ok(maxZ <= 1.7, `ITX train must stay within the track gauge (${maxZ.toFixed(2)}m half width)`);
+const lowerDeckWindows = trainBody.filter(c => c[0] === 'box' && Math.abs(c[2] - 1.72) < 0.05 && c[5] === 0.82).length;
+const upperDeckWindows = trainBody.filter(c => c[0] === 'box' && Math.abs(c[2] - 3.5) < 0.05 && c[5] === 0.72).length;
+assert.equal(lowerDeckWindows, 16, 'ITX lower deck: 4 windows x 2 sides x 2 cars');
+assert.equal(upperDeckWindows, 16, 'ITX 2nd floor: 4 windows x 2 sides x 2 cars');
+assert.ok(trainBody.some(c => c[0] === 'set' && c[1] === '#37b366'), 'ITX-Cheongchun green livery stripe');
+const itxDoorways = trainBody.filter(c => c[0] === 'box' && c[2] === 1.68 && c[3] === -1.455 && c[4] === 1.5 && c[5] === 2.0).length;
+assert.equal(itxDoorways, 4, 'ITX platform side: a doorway for each sliding door');
+assert.ok(itxTrain.door.calls.filter(c => c[0] !== 'set').length >= 2, 'ITX door panel geometry');
+console.log('PASS: Chuncheon map, lake-side sites and the double-decker ITX-Cheongchun train model');
 
 // 5. Checkout register queue: only shoppers who reached the counter count ahead of the player.
 const queueSrc = gameSrc.slice(
@@ -459,7 +624,16 @@ for (const id of ['12', '13', '14', '15', '16']) {
 }
 assert.ok(gameSrc.includes('var busanBike = () => i9('), 'Missing Busan coastal bike model builder');
 assert.ok(gameSrc.includes('transportModels.coastalBike = () => busanBike();'), 'Missing coastalBike model registry entry');
-console.log('PASS: region transport — Daejeon Tashu, Jeju e-bike and Busan coastal bike stations on all legs');
+for (const id of ['17', '18', '19', '20']) {
+  const leg = chuncheonRegion.legs[id];
+  assert.ok(Array.isArray(leg.stations) && leg.stations.length >= 2, `Chuncheon leg ${id} needs transport stations`);
+  let polyline = 0;
+  for (let i = 1; i < leg.p.length; i++) polyline += Math.hypot(leg.p[i][0] - leg.p[i - 1][0], leg.p[i][1] - leg.p[i - 1][1]);
+  assert.ok(leg.stations.every((s, i, list) => Number.isFinite(s) && s > 20 && s < polyline - 20 && (!i || s > list[i - 1])), `Chuncheon leg ${id} station positions are invalid`);
+}
+assert.ok(gameSrc.includes('var chuncheonBike = () => i9('), 'Missing Chuncheon lake bike model builder');
+assert.ok(gameSrc.includes('transportModels.lakeBike = () => chuncheonBike();'), 'Missing lakeBike model registry entry');
+console.log('PASS: region transport — Daejeon Tashu, Jeju e-bike, Busan coastal bike and Chuncheon lake bike stations on all legs');
 
 // 7. Traffic lights: pedestrian green always means vehicle red, cars stop before the line, and every Jeju crosswalk has stops.
 const trafficSandboxBase = { S0: color => color, I1: () => {}, x0: (a, b) => (a + b) / 2, M1: list => list[0] };
@@ -539,6 +713,29 @@ for (const zebra of busanDistrict.zebra) {
   for (let time = 0; time < 22; time += 0.1) if (bt.walkCross(zebra, time)) { walkAt = time; break; }
   assert.ok(walkAt >= 0 && bt.stopSpeed(busanStops.find(stop => stop.j === zebra[6]), 12, 10, walkAt) !== null, 'Busan cars must stop for a walking pedestrian');
 }
+// Chuncheon crosswalks: the same zone()/crossings/stopSpeed contract with no green overlap.
+const chuncheonTraffic = makeTraffic(chuncheonDistrict, 7, chuncheonDistrict.ax);
+const cct = chuncheonTraffic.t;
+assert.equal(cct.lanes.length, 10);
+const chuncheonStops = cct.lanes.flatMap(lane => lane.stops);
+assert.equal(chuncheonTraffic.zoneData.crossings.size, chuncheonDistrict.zebra.length, 'Every Chuncheon crosswalk must be mapped to its vehicle axis');
+assert.equal(chuncheonStops.length, chuncheonDistrict.zebra.length * 2, 'All Chuncheon crosswalks must stop both lanes');
+for (const stop of chuncheonStops) {
+  assert.equal(stop.ax, 0, 'Chuncheon lanes run east-west (axis 0)');
+  assert.ok(stop.e - stop.s > 1.4, 'Chuncheon stop line must sit in front of the crosswalk');
+  let walkAt = -1;
+  for (let time = 0; time < 22; time += 0.1) if (cct.walk(stop.j, stop.ax, time)) { walkAt = time; break; }
+  assert.ok(walkAt >= 0 && cct.stopSpeed(stop, 12, 10, walkAt) !== null, 'Chuncheon cars must be capped on pedestrian green');
+  for (let time = 0; time < 22; time += 0.1) if (cct.walk(stop.j, stop.ax, time)) assert.equal(cct.green(stop.j, stop.ax, time), false, 'Chuncheon pedestrian green must never coincide with vehicle green');
+}
+for (const zebra of chuncheonDistrict.zebra) {
+  assert.equal(cct.crossingAxis(zebra), 0, `Chuncheon crosswalk ${zebra[6]} axis must come from its lanes`);
+  let walkAt = -1;
+  for (let time = 0; time < 22; time += 0.1) if (cct.walkCross(zebra, time)) { walkAt = time; break; }
+  assert.ok(walkAt >= 0 && cct.stopSpeed(chuncheonStops.find(stop => stop.j === zebra[6]), 12, 10, walkAt) !== null, 'Chuncheon cars must stop for a walking pedestrian');
+}
+console.log('PASS: Chuncheon crosswalks stop both lanes with aligned stop lines');
+
 // Daejeon keeps its crosswalk stops and gets the same guarantee.
 const engineSrc = fs.readFileSync(path.join(pubDir, '..', 'src', 'engine-core.js'), 'utf8');
 const mapStart = engineSrc.indexOf('In={');
@@ -687,7 +884,7 @@ assert.ok(gameSrc.includes('let moved = aiRacerTransportStep(P, i.len);'), 'AI r
 assert.ok(gameSrc.includes('if (P.bike) {\n        let F0 = m3(P.x, P.z);\n        ce.put(P.x, F0, P.z, u0, 1);'), 'AI racer bike render must follow the racer bike state');
 assert.ok(!gameSrc.includes('if (this.L.bike) {\n        let F0 = m3(P.x, P.z);'), 'Old leg-only bike render must be gone');
 assert.ok(gameSrc.includes('ce = transportPool(transportConfig());'), 'AI racer bikes must use the region transport pool');
-console.log('PASS: AI racers mount, ride and dismount regional transport (Daejeon Tashu, Jeju e-bike, Busan coastal bike)');
+console.log('PASS: AI racers mount, ride and dismount regional transport (Daejeon Tashu, Jeju e-bike, Busan coastal bike, Chuncheon lake bike)');
 
 // Busan seagull swarm and warmth helpers: deterministic, fair and unit-tested without WebGL.
 const gimmickSrc = gameSrc.slice(
@@ -747,6 +944,127 @@ assert.equal(G.warmthMood(40, warmCfg).kind, 'lukewarm');
 assert.ok(gameSrc.includes('updateBusanGimmicks(e,') && gameSrc.includes('warmthStep(this.warm, e, this.warmCfg, !!this.bike)'), 'Busan gimmicks must be wired into the running loop');
 console.log('PASS: Busan seagull swarm, jump/boost counterplay and warmth gauge helpers');
 
+// Chuncheon ITX-Cheongchun double-decker train gimmick: arrival → countdown → doors closing → horn → departure.
+const itxGimmickSrc = gameSrc.slice(
+  gameSrc.indexOf('/* ---------------- Chuncheon ITX-Cheongchun Train Helpers ---------------- */'),
+  gameSrc.indexOf('/* ---------------- AI Racer Transport ---------------- */')
+);
+assert.ok(itxGimmickSrc.length > 1500, 'Missing Chuncheon ITX train helpers');
+const ITX = vm.runInNewContext(itxGimmickSrc + `\n({ ITX_DEFAULTS, itxTrainConfig, itxTrainInit, itxTrainStep, itxTrainHudState });`, {});
+const itxCfg = ITX.itxTrainConfig(chuncheonRegion);
+assert.ok(itxCfg && itxCfg.arriveTime > 0 && itxCfg.doorCloseLead > itxCfg.hornLead);
+assert.equal(ITX.itxTrainConfig(regions.find(r => r.id === 'daejeon')), null, 'Daejeon must not activate the Chuncheon ITX train');
+assert.equal(ITX.itxTrainConfig(jejuRegion), null, 'Jeju must not activate the Chuncheon ITX train');
+assert.equal(ITX.itxTrainConfig(busanRegion), null, 'Busan must not activate the Chuncheon ITX train');
+// a) Away → the train stays in the yard until the return leg starts.
+const t1 = ITX.itxTrainInit(itxCfg);
+assert.equal(t1.phase, 'away'); assert.equal(t1.offset, 1); assert.equal(t1.doors, 0);
+assert.equal(ITX.itxTrainStep(t1, { tm: 120, onReturn: false, finished: false, expired: false }, 0.5, itxCfg).join(','), '');
+assert.equal(t1.phase, 'away');
+// b) Return leg starts → arrival, the train glides to the platform in arriveTime seconds and opens its doors.
+let ev = ITX.itxTrainStep(t1, { tm: 120, onReturn: true, finished: false, expired: false }, 0.05, itxCfg);
+assert.equal(ev.join(','), 'arrive', 'The train announces its arrival when the return leg begins');
+assert.equal(t1.phase, 'arriving');
+let lastOffset = t1.offset, arrived = false;
+for (let i = 0; i < 200 && t1.phase === 'arriving'; i++) {
+  ev = ITX.itxTrainStep(t1, { tm: 120, onReturn: true, finished: false, expired: false }, 0.05, itxCfg);
+  assert.ok(t1.offset <= lastOffset + 1e-9, 'Arrival offset must shrink monotonically');
+  assert.ok(t1.offset >= 0 && t1.offset <= 1);
+  lastOffset = t1.offset;
+  if (ev.includes('docked')) arrived = true;
+}
+assert.ok(arrived && t1.phase === 'docked', 'The train docks after its arrival time');
+assert.equal(t1.offset, 0, 'Docked train sits exactly at the platform stop');
+assert.equal(t1.doors, 0, 'Doors are open while docked');
+// c) Countdown: doors begin closing at doorCloseLead seconds and finish after doorTime.
+assert.equal(ITX.itxTrainStep(t1, { tm: 60, onReturn: true, finished: false, expired: false }, 0.05, itxCfg).join(','), '', 'No door action while the countdown is long');
+ev = ITX.itxTrainStep(t1, { tm: itxCfg.doorCloseLead, onReturn: true, finished: false, expired: false }, 0.05, itxCfg);
+assert.equal(ev.join(','), 'doorClose', 'Doors announce closing at doorCloseLead');
+assert.equal(t1.phase, 'closing');
+let lastDoors = t1.doors, shut = false;
+for (let i = 0; i < 200 && t1.phase === 'closing'; i++) {
+  ev = ITX.itxTrainStep(t1, { tm: itxCfg.doorCloseLead - i * 0.05, onReturn: true, finished: false, expired: false }, 0.05, itxCfg);
+  assert.ok(t1.doors >= lastDoors - 1e-9 && t1.doors <= 1, 'Door panels slide shut monotonically');
+  lastDoors = t1.doors;
+  if (ev.includes('doorShut')) shut = true;
+}
+assert.ok(shut && t1.phase === 'closed', 'Doors finish closing and the train waits with closed doors');
+assert.equal(t1.doors, 1);
+// d) Horn sounds once when hornLead seconds remain.
+assert.equal(ITX.itxTrainStep(t1, { tm: itxCfg.hornLead + 1, onReturn: true, finished: false, expired: false }, 0.05, itxCfg).join(','), '');
+ev = ITX.itxTrainStep(t1, { tm: itxCfg.hornLead, onReturn: true, finished: false, expired: false }, 0.05, itxCfg);
+assert.equal(ev.join(','), 'horn', 'The departure horn sounds at hornLead');
+assert.equal(t1.horned, true);
+assert.equal(ITX.itxTrainStep(t1, { tm: itxCfg.hornLead - 1, onReturn: true, finished: false, expired: false }, 0.05, itxCfg).join(','), '', 'The horn is never repeated');
+// e) Time-out → departure: the train rolls out to startOffset and is gone after departTime.
+ev = ITX.itxTrainStep(t1, { tm: 0, onReturn: true, finished: false, expired: true }, 0.05, itxCfg);
+assert.equal(ev.join(','), 'depart', 'An expired deadline sends the train out of the station');
+assert.equal(t1.phase, 'departing');
+let lastDepart = t1.offset, gone = false;
+for (let i = 0; i < 300 && t1.phase === 'departing'; i++) {
+  ev = ITX.itxTrainStep(t1, { tm: -1, onReturn: true, finished: false, expired: true }, 0.05, itxCfg);
+  assert.ok(t1.offset >= lastDepart - 1e-9 && t1.offset <= 1, 'Departure offset grows monotonically');
+  lastDepart = t1.offset;
+  if (ev.includes('gone')) gone = true;
+}
+assert.ok(gone && t1.phase === 'gone');
+assert.equal(t1.offset, 1);
+assert.equal(ITX.itxTrainStep(t1, { tm: -5, onReturn: true, finished: false, expired: true }, 0.05, itxCfg).join(','), '', 'A gone train stays gone');
+// f) Boarding in time: reaching the platform while docked closes the doors, sounds the horn and departs.
+const t2 = ITX.itxTrainInit(itxCfg);
+ITX.itxTrainStep(t2, { tm: 90, onReturn: true }, 0.05, itxCfg);
+for (let i = 0; i < 200 && t2.phase === 'arriving'; i++) ITX.itxTrainStep(t2, { tm: 90, onReturn: true }, 0.05, itxCfg);
+assert.equal(t2.phase, 'docked');
+ev = ITX.itxTrainStep(t2, { tm: 80, onReturn: true, finished: true, expired: false }, 0.05, itxCfg);
+assert.equal(ev.join(','), 'board,horn', 'Boarding plays a boarding horn');
+assert.equal(t2.boarded, true); assert.equal(t2.tight, false); assert.equal(t2.phase, 'boarded');
+let departed = false;
+for (let i = 0; i < 40 && t2.phase === 'boarded'; i++) {
+  ev = ITX.itxTrainStep(t2, { tm: 80, onReturn: true, finished: true, expired: false }, 0.05, itxCfg);
+  assert.ok(t2.doors >= 0 && t2.doors <= 1, 'Doors close after boarding');
+  if (ev.includes('depart')) departed = true;
+}
+assert.ok(departed && t2.phase === 'departing', 'The train leaves with the runner aboard after boardDelay');
+// The result screen keeps stepping the departing train until it is gone.
+let t2gone = false;
+for (let i = 0; i < 400 && t2.phase !== 'gone'; i++) {
+  ev = ITX.itxTrainStep(t2, { tm: Infinity, onReturn: false, finished: false, expired: false }, 0.05, itxCfg);
+  if (ev.includes('gone')) t2gone = true;
+}
+assert.ok(t2gone && t2.phase === 'gone', 'The departure animation completes in the result view');
+// g) Tight boarding: reaching the platform after the doors started closing still boards, flagged as tight.
+const t3 = ITX.itxTrainInit(itxCfg);
+ITX.itxTrainStep(t3, { tm: 60, onReturn: true }, 0.05, itxCfg);
+for (let i = 0; i < 200 && t3.phase === 'arriving'; i++) ITX.itxTrainStep(t3, { tm: 60, onReturn: true }, 0.05, itxCfg);
+ITX.itxTrainStep(t3, { tm: itxCfg.doorCloseLead, onReturn: true }, 0.05, itxCfg);
+assert.equal(t3.phase, 'closing');
+ev = ITX.itxTrainStep(t3, { tm: itxCfg.doorCloseLead - 0.4, onReturn: true, finished: true, expired: false }, 0.05, itxCfg);
+assert.equal(ev.join(','), 'board,horn', 'Boarding inside the closing doors is a tight board');
+assert.equal(t3.tight, true); assert.equal(t3.boarded, true);
+// h) HUD countdown: phase labels, mm:ss clock, bar percent and tone.
+const hudDocked = ITX.itxTrainHudState({ phase: 'docked' }, 65, 180, itxCfg);
+assert.equal([hudDocked.on, hudDocked.tone, hudDocked.label, hudDocked.text].join('|'), 'true|docked|탑승 시간|1:05');
+assert.ok(Math.abs(hudDocked.pct - 65 / 180) < 1e-9 && hudDocked.closingSoon === false);
+assert.equal(ITX.itxTrainHudState({ phase: 'closing' }, 24, 180, itxCfg).tone, 'closing');
+assert.equal(ITX.itxTrainHudState({ phase: 'closed' }, 12, 180, itxCfg).label, '탑승 마감');
+assert.equal(ITX.itxTrainHudState({ phase: 'closed' }, 12, 180, itxCfg).closingSoon, true);
+assert.equal(ITX.itxTrainHudState({ phase: 'boarded' }, 12, 180, itxCfg).label, '탑승 완료!');
+assert.equal(ITX.itxTrainHudState({ phase: 'departing' }, 0, 180, itxCfg).label, '출발!');
+assert.equal(ITX.itxTrainHudState({ phase: 'away' }, 90, 180, itxCfg).on, false);
+assert.equal(ITX.itxTrainHudState({ phase: 'arriving' }, 90, 180, itxCfg).label, '들어오는 중');
+// Source wiring: the run loop, result loop, HUD, sfx, E6 state reset and achievements.
+assert.ok(gameSrc.includes('this.updateChuncheonGimmicks(e);'), 'Chuncheon gimmick must be wired into the running loop');
+assert.ok(gameSrc.includes('renderItxTrain(state, cfg);'), 'The train visuals must follow the gimmick state');
+assert.ok(gameSrc.includes('itxTrainStep(state, {\n      tm: this.tm,'), 'The run loop must step the ITX state machine with the remaining time');
+assert.ok(gameSrc.includes('D0.itx = itxCfg ? itxTrainInit(itxCfg) : null;'), 'Each run starts with a fresh ITX train state');
+assert.ok(gameSrc.includes('itxPhase === "boarded" || itxPhase === "departing"'), 'The result view keeps animating the departing train');
+assert.ok(gameSrc.includes('this.uItx = r0("div", "itx",'), 'Missing ITX countdown HUD');
+assert.ok(gameSrc.includes('itxHorn: n =>'), 'Missing ITX horn sound effect');
+assert.ok(gameSrc.includes('itxDoor: n =>'), 'Missing ITX door chime sound effect');
+assert.ok(gameSrc.includes('unlockAch("itx_boarder")') && gameSrc.includes('unlockAch("itx_tight")'), 'Missing ITX boarding achievements');
+assert.ok(gameSrc.includes('function renderItxTrain(state, config) {') && gameSrc.includes('chuncheonTrain.doors'), 'The train doors must follow the gimmick state');
+console.log('PASS: Chuncheon ITX-Cheongchun double-decker train arrival, countdown, door closing, horn and departure');
+
 // 10. Rental station rings mount the runner on foot in Daejeon, Jeju AND Busan.
 // Regression: the crash knock-down timer used to decay past 0 into a small negative number, while the ring
 // mount, pad, booster and jump guards were written as `!this.down` — so after any crash (e.g. hit by a car)
@@ -789,7 +1107,8 @@ const daejeonAnchors = {
 const ringRegions = [
   { id: 'daejeon', map: daejeonMap, legs: daejeonRegion.createLegs(daejeonAnchors), zone: 0 },
   { id: 'jeju', map: district, legs: jejuRegion.legs, zone: 2 },
-  { id: 'busan', map: busanDistrict, legs: busanRegion.legs, zone: 6 }
+  { id: 'busan', map: busanDistrict, legs: busanRegion.legs, zone: 6 },
+  { id: 'chuncheon', map: chuncheonDistrict, legs: chuncheonRegion.legs, zone: 7 }
 ];
 const stationPlacementSrc = gameSrc.slice(gameSrc.indexOf('function Aa(n, e, t) {'), gameSrc.indexOf('var Ca = (n, e, t) => {'));
 const routeSamplerSrc = gameSrc.slice(gameSrc.indexOf('var e3 = (n, e) => {'), gameSrc.indexOf(',\n  ai = (n, e, t, s) => {'));
@@ -874,7 +1193,7 @@ for (const { id, map, legs, zone } of ringRegions) {
   }
   assert.ok(regionStations > 0, `${id}: expected at least one rental station ring placed along its legs`);
 }
-assert.ok(mountedStations >= 3, 'Expected rental station rings verified in Daejeon, Jeju and Busan');
-console.log(`PASS: rental station rings mount on foot after walking in, at the centre/edge, with the box and after a crash (${mountedStations} rings across Daejeon, Jeju, Busan)`);
+assert.ok(mountedStations >= 3, 'Expected rental station rings verified in Daejeon, Jeju, Busan and Chuncheon');
+console.log(`PASS: rental station rings mount on foot after walking in, at the centre/edge, with the box and after a crash (${mountedStations} rings across Daejeon, Jeju, Busan, Chuncheon)`);
 
 console.log('ALL VERIFICATION CHECKS PASSED!');
